@@ -1,4 +1,15 @@
 # Changelog
+## 2026-11-28
+### Backend
+- Added `POST /clubs/:id/messages` (signed in, must be in the club): send a message to the club's group chat.
+  - Body (JSON): `{ "content": "Meeting moved to 5pm!" }`
+  - Returns `201 Created` with the new message: `{ "message_id", "club_id", "sender_id", "content", "sent_at" }`
+  - Errors: `400` (empty content, >2000 characters, or profanity), `401` (no/bad token), `403` (not in this club), `404` (club doesn't exist)
+- Added `GET /clubs/:id/messages` (signed in, must be in the club): read the club's group chat.
+  - Returns `200 OK` with `{ "messages": [ ... ] }`, oldest first/top to bottom
+  - Each message: `message_id`, `club_id`, `sender_id`, `content`, `sent_at`, plus the sender's `username`, `first_name`, `last_name`, `profile_image`
+  - Errors: `403` (not in this club), `404` (the club doesn't exist), `500` (failed to load message)
+- Uses the existing `club_messages` table.
 ## 2026-11-12
 ### Backend
 #### Anthony Dominguez
