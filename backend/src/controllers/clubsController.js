@@ -490,5 +490,79 @@ async function deleteAnnouncement(req, res) {
   }
 }
 
-module.exports = { listClubs, getClub, createClub, updateClub, deleteClub, joinClub, leaveClub, transferOwnership, 
-  createAnnouncement, listAnnouncements, updateAnnouncement, deleteAnnouncement };
+// ENDPOINTS FOR CLUB GROUP CHAT
+
+const MESSAGE_MAX = 2000; // same limit as DMs
+
+// POST /clubs/:id/messages
+// requires requireAuth + requireProfile + requireRole('member', 'officer', 'president', 'admin') in the route
+// req.body: { content } -> 201 the new message, 400 bad input, 404 club not found
+async function sendClubMessage(req, res) {
+  const { id: club_id } = req.params;
+  const { content } = req.body || {};
+
+  const text = typeof content === 'string' ? content.trim() : '';
+  if (!text) {
+    return res.status(400).json({ error: 'content is required' });
+  }
+  if (text.length > MESSAGE_MAX) {
+    return res.status(400).json({ error: `content must be ${MESSAGE_MAX} characters or less` });
+  }
+  if (containsProfanity(text)) {
+    return res.status(400).json({ error: 'Message contains inappropriate language' });
+  }
+
+  try {
+    const club = await pool.query('SELECT club_id FROM clubs WHERE club_id = $1', [club_id]);
+    if (!club.rows[0]) {
+      return res.status(404).json({ error: 'Club not found' });
+    }
+
+    const result = await pool.query(
+      `INSERT INTO club_messages (club_id, sender_id, content)
+       VALUES ($1, $2, $3)
+       RETURNING message_id::int AS message_id, club_id::int AS club_id,
+                 sender_id::int AS sender_id, content, sent_at`,
+      [club_id, req.user.user_id, text]
+    );
+
+    res.status(201).json(result.rows[0]);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Failed to send message' });
+  }
+}
+
+// GET /clubs/:id/messages
+// same middleware as POST, only club members (or admins) can read the chat
+// -> { messages } oldest first, includes sender's name and profile
+async function listClubMessages(req, res) {
+  const { id: club_id } = req.params;
+
+  try {
+    const club = await pool.query('SELECT club_id FROM clubs WHERE club_id = $1', [club_id]);
+    if (!club.rows[0]) {
+      return res.status(404).json({ error: 'Club not found' });
+    }
+
+    const result = await pool.query(
+      `SELECT m.message_id::int AS message_id, m.club_id::int AS club_id,
+              m.sender_id::int AS sender_id, m.content, m.sent_at,
+              u.username, u.first_name, u.last_name, u.profile_image
+       FROM club_messages m
+       LEFT JOIN users u ON u.user_id = m.sender_id
+       WHERE m.club_id = $1
+       ORDER BY m.sent_at ASC, m.message_id ASC`,
+      [club_id]
+    );
+
+    res.json({ messages: result.rows });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Failed to load messages' });
+  }
+}
+
+module.exports = { listClubs, getClub, createClub, updateClub, deleteClub, joinClub, leaveClub, transferOwnership,
+  createAnnouncement, listAnnouncements, updateAnnouncement, deleteAnnouncement,
+  sendClubMessage, listClubMessages };
