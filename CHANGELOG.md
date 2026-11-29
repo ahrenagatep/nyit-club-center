@@ -1,6 +1,7 @@
 # Changelog
 ## 2026-11-28
 ### Backend
+#### Anson Chen
 - Added `POST /clubs/:id/messages` (signed in, must be in the club): send a message to the club's group chat.
   - Body (JSON): `{ "content": "Meeting moved to 5pm!" }`
   - Returns `201 Created` with the new message: `{ "message_id", "club_id", "sender_id", "content", "sent_at" }`
