@@ -13,6 +13,7 @@ import {
 } from "react-native";
 
 import { router, type Href, useFocusEffect } from "expo-router";
+import { SymbolView } from "expo-symbols"
 
 import { openClub, openEvent } from "@/components/club-cards";
 import { formatEventDate } from "@/lib/events";
@@ -66,6 +67,10 @@ export default function ProfileScreen() {
     const email = user?.nyit_email ?? "";
     const role = user?.role ?? "student";
     const roleLabel = role.charAt(0).toUpperCase() + role.slice(1);
+
+    //only admins can see
+    const isAdmin = role === "admin";
+    //const isAdmin = true; //temp for testing
 
     // Most recently joined first
     const recentClubs = myClubs.slice(0, PREVIEW_COUNT);
@@ -161,10 +166,6 @@ export default function ProfileScreen() {
             setSendingRequest(false);
         }     
     };
-
-
-
-
 
     //this opens the edit popup
     const openEditProfile = () => {
@@ -422,6 +423,26 @@ export default function ProfileScreen() {
                         onPress={() => router.navigate("/skill-exchange")}
                     />
                 )}
+
+                {/*Admin page for ADMINS only */}
+                {isAdmin && (
+                    <>
+                        <Text style={styles.sectionTitle} accessibilityRole="header">Admin</Text>
+                        <ActivityRow
+                            icon={
+                                <SymbolView
+                                    name={{ ios: "shield.lefthalf.filled", android: "shield", web: "shield" }}
+                                    tintColor={colors.textAccent}
+                                    size={22}
+                                />    
+                            }
+                            title="Admin page"
+                            subtitle="Review club requests"
+                            onPress={() => router.push("/admin")}
+                        />    
+                    </>
+                )}
+
                 {/*Start a club */}
                 <Text style={styles.sectionTitle} accessibilityRole="header">Start a Club</Text>
                 <ActivityRow
@@ -803,7 +824,7 @@ function ActivityRow({
     hint,
     onPress,
 }: {
-    icon: string;
+    icon: React.ReactNode; //we can use emoji or a symbol with <SymbolView>
     title: string;
     subtitle: string;
     hint?: string;
@@ -819,7 +840,7 @@ function ActivityRow({
             accessibilityHint={hint}
         >
             <View style={styles.activityIconBox}>
-                <Text style={styles.activityIcon}>{icon}</Text>
+                {typeof icon === "string" ? <Text style={styles.activityIcon}>{icon}</Text> : icon}
             </View>
 
             <View style={styles.activityInfo}>
