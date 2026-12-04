@@ -338,6 +338,19 @@ export const clubsApi = {
     apiRequest<unknown>(`/clubs/${id}/join`, { method: 'DELETE', token }),
 };
 
+//------Club Requests--------
+// a student asks the admin for a new club
+export type ClubRequestInput = { name: string; description: string; category: string };
+export const clubRequestsApi = {
+  /**sends the club to an admin for approval*/
+  create: (token: string, body: ClubRequestInput) =>
+    apiRequest<{ club_id: number; name: string; status?: string }>('/clubs', {
+      method: 'POST',
+      token,
+      body,
+    }),
+};
+
 export const membershipsApi = {
   // the logged in user's clubs, each w/ their role
   mine: (token: string) => apiRequest<ApiMembership[]>('/users/me/memberships', { token })
