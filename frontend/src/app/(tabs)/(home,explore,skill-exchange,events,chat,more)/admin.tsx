@@ -15,8 +15,8 @@ import { useThemedStyles } from "@/state/theme";
 export default function AdminScreen() {
     const styles = useThemedStyles(createStyles);
     const { user } = useAuth();
-    //const isAdmin = user?.role === "admin";
-    const isAdmin = true; // temp for testing
+    const isAdmin = user?.role === "admin";
+    //const isAdmin = true; // temp for testing
 
     if (!isAdmin) {
         return (
