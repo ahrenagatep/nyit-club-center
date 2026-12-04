@@ -15,7 +15,7 @@ export const unstable_settings = {
     "skill-exchange": { initialRouteName: "skill-exchange/index" },
     events: { initialRouteName: "events" },
     chat: { initialRouteName: "chat" },
-    more: { initialRouteName: "more" },
+    
 };
 
 export default function TabStackLayout() {
