@@ -71,15 +71,8 @@ export default function TabLayout() {
         }}
       />
 
+      {/* More tab has been deleted, no longer need it*/}
 
-      {/* Account hub; opens Profile (the design's Profile tab) */}
-      <Tabs.Screen
-        name="(more)"
-        options={{
-          title: "More",
-          tabBarIcon: ({ focused }) => <TabIcon emoji="👤" focused={focused} />,
-        }}
-      />
     </Tabs>
   );
 }
