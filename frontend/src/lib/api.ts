@@ -13,9 +13,9 @@
  * A release build without EXPO_PUBLIC_API_URL has no way to find the server,
  * so always set it for production builds.
  */
-import Constants from "expo-constants";
-import * as Device from "expo-device";
-import { Platform } from "react-native";
+import Constants from 'expo-constants';
+import * as Device from 'expo-device';
+import { Platform } from 'react-native';
 
 const API_PORT = 3000;
 const REQUEST_TIMEOUT_MS = 15000;
@@ -46,57 +46,47 @@ export function pickApiUrl(input: {
 }): ApiUrlChoice {
   const envUrl = input.envUrl?.trim();
   if (envUrl) {
-    return { url: envUrl.replace(/\/+$/, ""), source: "EXPO_PUBLIC_API_URL" };
+    return { url: envUrl.replace(/\/+$/, ''), source: 'EXPO_PUBLIC_API_URL' };
   }
 
-  if (input.platform === "web") {
-    const host = input.webHostname || "localhost";
+  if (input.platform === 'web') {
+    const host = input.webHostname || 'localhost';
     if (TUNNEL_HOST.test(host)) return tunnelFallback();
-    return { url: `http://${host}:${API_PORT}`, source: "web page host" };
+    return { url: `http://${host}:${API_PORT}`, source: 'web page host' };
   }
 
   // "192.168.1.20:8081" or "abc-anonymous-8081.exp.direct" → host part only
-  const host = input.hostUri?.split("/")[0].split(":")[0];
+  const host = input.hostUri?.split('/')[0].split(':')[0];
   if (!host) {
     return {
       url: `http://localhost:${API_PORT}`,
-      source: "fallback",
-      warning:
-        "No API address available. Set EXPO_PUBLIC_API_URL (required for release builds).",
+      source: 'fallback',
+      warning: 'No API address available. Set EXPO_PUBLIC_API_URL (required for release builds).',
     };
   }
 
-  if (host === "localhost" || host === "127.0.0.1") {
-    if (input.platform === "android" && input.isDevice) {
-      return {
-        url: `http://localhost:${API_PORT}`,
-        source: "Expo dev server (localhost, USB via adb reverse)",
-      };
+  if (host === 'localhost' || host === '127.0.0.1') {
+    if (input.platform === 'android' && input.isDevice) {
+      return { url: `http://localhost:${API_PORT}`, source: 'Expo dev server (localhost, USB via adb reverse)' };
     }
-    if (input.platform === "android") {
-      return {
-        url: `http://10.0.2.2:${API_PORT}`,
-        source: "Expo dev server (localhost, emulator)",
-      };
+    if (input.platform === 'android') {
+      return { url: `http://10.0.2.2:${API_PORT}`, source: 'Expo dev server (localhost, emulator)' };
     }
-    return {
-      url: `http://localhost:${API_PORT}`,
-      source: "Expo dev server (localhost)",
-    };
+    return { url: `http://localhost:${API_PORT}`, source: 'Expo dev server (localhost)' };
   }
 
   if (TUNNEL_HOST.test(host)) return tunnelFallback();
 
-  return { url: `http://${host}:${API_PORT}`, source: "Expo dev server host" };
+  return { url: `http://${host}:${API_PORT}`, source: 'Expo dev server host' };
 }
 
 // A tunnel only forwards the dev server, not the backend on port 3000.
 function tunnelFallback(): ApiUrlChoice {
   return {
     url: `http://localhost:${API_PORT}`,
-    source: "fallback (tunnel)",
+    source: 'fallback (tunnel)',
     warning:
-      "Tunnels only forward the Expo dev server. Set EXPO_PUBLIC_API_URL to an address the phone can reach for the backend.",
+      'Tunnels only forward the Expo dev server. Set EXPO_PUBLIC_API_URL to an address the phone can reach for the backend.',
   };
 }
 
@@ -104,8 +94,7 @@ const apiUrlChoice = pickApiUrl({
   envUrl: process.env.EXPO_PUBLIC_API_URL,
   platform: Platform.OS,
   hostUri: Constants.expoConfig?.hostUri,
-  webHostname:
-    typeof window !== "undefined" ? window.location?.hostname : undefined,
+  webHostname: typeof window !== 'undefined' ? window.location?.hostname : undefined,
   isDevice: Device.isDevice,
 });
 
@@ -115,11 +104,9 @@ export const API_URL = apiUrlChoice.url;
  * VS Code port forwarding (Microsoft dev tunnels) shows a one-time warning page
  * to browsers instead of passing the request on; this header skips it.
  */
-const isDevTunnel = /\.devtunnels\.ms(?::\d+)?$/i.test(
-  API_URL.split("/")[2] ?? "",
-);
+const isDevTunnel = /\.devtunnels\.ms(?::\d+)?$/i.test(API_URL.split('/')[2] ?? '');
 
-if (__DEV__ && typeof window !== "undefined") {
+if (__DEV__ && typeof window !== 'undefined') {
   console.log(`[api] Using ${API_URL} (${apiUrlChoice.source})`);
   if (apiUrlChoice.warning) console.warn(`[api] ${apiUrlChoice.warning}`);
 }
@@ -130,41 +117,31 @@ if (__DEV__ && typeof window !== "undefined") {
  */
 export class ApiError extends Error {
   status: number;
-  code?: "NETWORK" | "TIMEOUT";
+  code?: 'NETWORK' | 'TIMEOUT';
 
-  constructor(status: number, message: string, code?: "NETWORK" | "TIMEOUT") {
+  constructor(status: number, message: string, code?: 'NETWORK' | 'TIMEOUT') {
     super(message);
-    this.name = "ApiError";
+    this.name = 'ApiError';
     this.status = status;
     this.code = code;
   }
 }
 
 /** In development, name the address so a screenshot shows where the app was trying to connect. */
-const serverLabel = __DEV__ ? `the server at ${API_URL}` : "the server";
+const serverLabel = __DEV__ ? `the server at ${API_URL}` : 'the server';
 
 type RequestOptions = {
-  method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
   /** Supabase access token for protected routes. */
   token?: string;
   timeoutMs?: number;
-  rawBody?: Blob; // image/file upload as is (not json)
+  rawBody?: Blob; // image/file sent as-is , not json
   contentType?: string; // required when rawBody is used
 };
 
-export async function apiRequest<T>(
-  path: string,
-  options: RequestOptions = {},
-): Promise<T> {
-  const {
-    method = "GET",
-    body,
-    token,
-    timeoutMs = REQUEST_TIMEOUT_MS,
-    rawBody,
-    contentType,
-  } = options;
+export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const { method = 'GET', body, token, timeoutMs = REQUEST_TIMEOUT_MS, rawBody, contentType } = options;
   const controller = new AbortController();
   let timedOut = false;
   const timeout = setTimeout(() => {
@@ -177,13 +154,12 @@ export async function apiRequest<T>(
     response = await fetch(`${API_URL}${path}`, {
       method,
       headers: {
-        Accept: "application/json",
-        ...(body !== undefined && { "Content-Type": "application/json" }),
-        ...(token && { Authorization: `Bearer ${token}` }),
-        ...(isDevTunnel && { "X-Tunnel-Skip-AntiPhishing-Page": "true" }),
+        Accept: 'application/json',
         ...(rawBody
-          ? contentType && { "Content-Type": contentType }
-          : body !== undefined && { "Content-Type": "application/json" }),
+          ? contentType && { 'Content-Type': contentType }
+          : body !== undefined && { 'Content-Type': 'application/json' }),
+        ...(token && { Authorization: `Bearer ${token}` }),
+        ...(isDevTunnel && { 'X-Tunnel-Skip-AntiPhishing-Page': 'true' }),
       },
       body: rawBody ?? (body !== undefined ? JSON.stringify(body) : undefined),
       signal: controller.signal,
@@ -193,13 +169,13 @@ export async function apiRequest<T>(
       throw new ApiError(
         0,
         `${serverLabel[0].toUpperCase()}${serverLabel.slice(1)} is taking too long to respond. Please try again.`,
-        "TIMEOUT",
+        'TIMEOUT',
       );
     }
     throw new ApiError(
       0,
       `Can't reach ${serverLabel}. Check your connection and try again.`,
-      "NETWORK",
+      'NETWORK',
     );
   } finally {
     clearTimeout(timeout);
@@ -210,10 +186,7 @@ export async function apiRequest<T>(
 
   if (!response.ok) {
     const message =
-      typeof data === "object" &&
-      data !== null &&
-      "error" in data &&
-      typeof data.error === "string"
+      typeof data === 'object' && data !== null && 'error' in data && typeof data.error === 'string'
         ? data.error
         : `Request failed (${response.status})`;
     throw new ApiError(response.status, message);
@@ -232,7 +205,7 @@ export type AuthUser = {
   username?: string;
   first_name?: string;
   last_name?: string;
-  role: "student" | "moderator" | "admin";
+  role: 'student' | 'moderator' | 'admin';
   /** Edited from Profile (PATCH /users/me); null until set. Missing from sessions saved before these existed. */
   major?: string | null;
   school_year?: SchoolYear | null;
@@ -242,12 +215,7 @@ export type AuthUser = {
 };
 
 /** Allowed school_year values (sql/011, PATCH /users/me). */
-export const SCHOOL_YEARS = [
-  "Freshman",
-  "Sophomore",
-  "Junior",
-  "Senior",
-] as const;
+export const SCHOOL_YEARS = ['Freshman', 'Sophomore', 'Junior', 'Senior'] as const;
 export type SchoolYear = (typeof SCHOOL_YEARS)[number];
 
 /** Limits shared with the API and sql/011. */
@@ -278,37 +246,34 @@ export type RegisterInput = {
 
 export const authApi = {
   register: (input: RegisterInput) =>
-    apiRequest<AuthResponse>("/auth/register", {
-      method: "POST",
+    apiRequest<AuthResponse>('/auth/register', {
+      method: 'POST',
       body: input,
       timeoutMs: EMAIL_REQUEST_TIMEOUT_MS,
     }),
 
   login: (nyit_email: string, password: string) =>
-    apiRequest<AuthResponse>("/auth/login", {
-      method: "POST",
-      body: { nyit_email, password },
-    }),
+    apiRequest<AuthResponse>('/auth/login', { method: 'POST', body: { nyit_email, password } }),
 
   resendVerification: (nyit_email: string) =>
-    apiRequest<{ message: string }>("/auth/resend", {
-      method: "POST",
+    apiRequest<{ message: string }>('/auth/resend', {
+      method: 'POST',
       body: { nyit_email },
       timeoutMs: EMAIL_REQUEST_TIMEOUT_MS,
     }),
 
   /** Emails a reset code. Same answer whether or not the account exists. */
   forgotPassword: (nyit_email: string) =>
-    apiRequest<{ message: string }>("/auth/forgot-password", {
-      method: "POST",
+    apiRequest<{ message: string }>('/auth/forgot-password', {
+      method: 'POST',
       body: { nyit_email },
       timeoutMs: EMAIL_REQUEST_TIMEOUT_MS,
     }),
 
   /** Sets a new password using the emailed code; signs the account out everywhere. */
   resetPassword: (nyit_email: string, token: string, new_password: string) =>
-    apiRequest<{ message: string }>("/auth/reset-password", {
-      method: "POST",
+    apiRequest<{ message: string }>('/auth/reset-password', {
+      method: 'POST',
       body: { nyit_email, token, new_password },
     }),
 };
@@ -324,25 +289,22 @@ export type ProfileUpdate = {
 
 export const usersApi = {
   /** The signed-in user's row, e.g. to pick up edits made on another device. */
-  me: (token: string) => apiRequest<{ user: AuthUser }>("/users/me", { token }),
+  me: (token: string) => apiRequest<{ user: AuthUser }>('/users/me', { token }),
 
   updateMe: (token: string, update: ProfileUpdate) =>
-    apiRequest<{ message: string; user: AuthUser }>("/users/me", {
-      method: "PATCH",
+    apiRequest<{ message: string; user: AuthUser }>('/users/me', {
+      method: 'PATCH',
       body: update,
       token,
     }),
 
   /** Other students whose name or username contains `q` (2–50 chars), up to 20, never yourself. */
   search: (token: string, q: string) =>
-    apiRequest<{ users: UserSearchResult[] }>(
-      `/users/search?q=${encodeURIComponent(q)}`,
-      { token },
-    ),
-
+    apiRequest<{ users: UserSearchResult[] }>(`/users/search?q=${encodeURIComponent(q)}`, { token }),
+  
   uploadAvatar: (token: string, image: Blob) =>
-    apiRequest<{ message: string; user: AuthUser }>("/users/me/avatar", {
-      method: "PUT",
+    apiRequest<{ message: string; user: AuthUser }>('/users/me/avatar', {
+      method: 'PUT',
       token,
       rawBody: image,
       contentType: image.type,
@@ -350,7 +312,7 @@ export const usersApi = {
     }),
 
   removeAvatar: (token: string) =>
-    apiRequest<{ message: string; user: AuthUser }>("/users/me/avatar", { method: "DELETE", token }),
+    apiRequest<{ message: string; user: AuthUser }>('/users/me/avatar', { method: 'DELETE', token }),
 };
 
 /** A student found by GET /users/search (public fields only; no email). */
@@ -380,22 +342,34 @@ export type ApiClub = {
 };
 
 export type ApiMembership = ApiClub & {
-  role: "member" | "officer" | "president";
+  role: 'member' | 'officer' | 'president';
 };
 
 export const clubsApi = {
-  list: () => apiRequest<ApiClub[]>("/clubs"),
+  list: () => apiRequest<ApiClub[]>('/clubs'),
   get: (id: number) => apiRequest<ApiClub>(`/clubs/${id}`),
   join: (id: number, token: string) =>
-    apiRequest<unknown>(`/clubs/${id}/join`, { method: "POST", token }),
+    apiRequest<unknown>(`/clubs/${id}/join`, { method: 'POST', token }),
   leave: (id: number, token: string) =>
-    apiRequest<unknown>(`/clubs/${id}/join`, { method: "DELETE", token }),
+    apiRequest<unknown>(`/clubs/${id}/join`, { method: 'DELETE', token }),
+};
+
+//------Club Requests--------
+// a student asks the admin for a new club
+export type ClubRequestInput = { name: string; description: string; category: string };
+export const clubRequestsApi = {
+  /**sends the club to an admin for approval*/
+  create: (token: string, body: ClubRequestInput) =>
+    apiRequest<{ club_id: number; name: string; status?: string }>('/clubs', {
+      method: 'POST',
+      token,
+      body,
+    }),
 };
 
 export const membershipsApi = {
   // the logged in user's clubs, each w/ their role
-  mine: (token: string) =>
-    apiRequest<ApiMembership[]>("/users/me/memberships", { token }),
+  mine: (token: string) => apiRequest<ApiMembership[]>('/users/me/memberships', { token })
 };
 
 // ---------- Events (/events) ----------
@@ -416,18 +390,9 @@ export type ApiEvent = {
 };
 
 /** No from/to: upcoming only. from + to (ISO, ≤ 93 days apart): that range, past events included. */
-export type EventQuery = {
-  from?: string;
-  to?: string;
-  club_id?: number;
-  limit?: number;
-};
+export type EventQuery = { from?: string; to?: string; club_id?: number; limit?: number };
 
-export type RsvpResult = {
-  event_id: number;
-  going: boolean;
-  attendee_count: number;
-};
+export type RsvpResult = { event_id: number; going: boolean; attendee_count: number };
 
 export const eventsApi = {
   list: (query: EventQuery = {}) => {
@@ -435,36 +400,29 @@ export const eventsApi = {
     const params = Object.entries(query)
       .filter(([, value]) => value !== undefined)
       .map(([key, value]) => `${key}=${encodeURIComponent(String(value))}`)
-      .join("&");
-    return apiRequest<{ events: ApiEvent[] }>(
-      `/events${params ? `?${params}` : ""}`,
-    );
+      .join('&');
+    return apiRequest<{ events: ApiEvent[] }>(`/events${params ? `?${params}` : ''}`);
   },
   get: (id: number) => apiRequest<{ event: ApiEvent }>(`/events/${id}`),
   /** RSVP / cancel; both are safe to repeat and return the new count. 409 once the event has ended. */
   rsvp: (id: number, token: string) =>
-    apiRequest<RsvpResult>(`/events/${id}/rsvp`, { method: "POST", token }),
+    apiRequest<RsvpResult>(`/events/${id}/rsvp`, { method: 'POST', token }),
   cancelRsvp: (id: number, token: string) =>
-    apiRequest<RsvpResult>(`/events/${id}/rsvp`, { method: "DELETE", token }),
+    apiRequest<RsvpResult>(`/events/${id}/rsvp`, { method: 'DELETE', token }),
   /** The signed-in user's upcoming RSVP'd events. */
-  mine: (token: string) =>
-    apiRequest<{ events: ApiEvent[] }>("/users/me/events", { token }),
+  mine: (token: string) => apiRequest<{ events: ApiEvent[] }>('/users/me/events', { token }),
 };
 
 // ---------- Skill Exchange (/skill-exchange) ----------
 
-export type SkillKind = "request" | "offer";
-export type RequestStatus = "open" | "closed" | "complete";
-export type OfferStatus = "available" | "unavailable";
+export type SkillKind = 'request' | 'offer';
+export type RequestStatus = 'open' | 'closed' | 'complete';
+export type OfferStatus = 'available' | 'unavailable';
 export type SkillStatus = RequestStatus | OfferStatus;
-export type SkillSort = "newest" | "oldest" | "soonest";
+export type SkillSort = 'newest' | 'oldest' | 'soonest';
 
 /** A time the poster is available (offers) or needs help by (requests). ISO 8601. */
-export type SkillSlot = {
-  slot_id?: number;
-  starts_at: string;
-  ends_at: string;
-};
+export type SkillSlot = { slot_id?: number; starts_at: string; ends_at: string };
 
 export type SkillAuthor = {
   user_id: number;
@@ -503,16 +461,11 @@ export type SkillPost = {
   my_engagement?: MyEngagement | null;
 };
 
-export type EngagementStatus =
-  | "pending"
-  | "accepted"
-  | "declined"
-  | "cancelled"
-  | "completed";
+export type EngagementStatus = 'pending' | 'accepted' | 'declined' | 'cancelled' | 'completed';
 
 export type MyEngagement = {
   engagement_id: number;
-  status: "pending" | "accepted";
+  status: 'pending' | 'accepted';
   starts_at: string;
   ends_at: string;
   location: string | null;
@@ -564,64 +517,51 @@ export const SKILL_LIMITS = {
 function skillQueryString(query: SkillPostQuery): string {
   const params: string[] = [`kind=${query.kind}`];
   const add = (key: string, value: string | number | undefined) => {
-    if (value !== undefined && value !== "")
-      params.push(`${key}=${encodeURIComponent(value)}`);
+    if (value !== undefined && value !== '') params.push(`${key}=${encodeURIComponent(value)}`);
   };
-  add("q", query.q?.trim());
-  add("tags", query.tags?.length ? query.tags.join(",") : undefined);
-  add("status", query.status);
-  add("mine", query.mine ? "true" : undefined);
-  add("sort", query.sort);
-  add("limit", query.limit);
-  add("offset", query.offset);
-  return params.join("&");
+  add('q', query.q?.trim());
+  add('tags', query.tags?.length ? query.tags.join(',') : undefined);
+  add('status', query.status);
+  add('mine', query.mine ? 'true' : undefined);
+  add('sort', query.sort);
+  add('limit', query.limit);
+  add('offset', query.offset);
+  return params.join('&');
 }
 
 export const skillApi = {
-  tags: (token: string) =>
-    apiRequest<{ groups: SkillTagGroup[] }>("/skill-exchange/tags", { token }),
+  tags: (token: string) => apiRequest<{ groups: SkillTagGroup[] }>('/skill-exchange/tags', { token }),
 
   list: (token: string, query: SkillPostQuery) =>
-    apiRequest<{
-      posts: SkillPost[];
-      limit: number;
-      offset: number;
-      has_more: boolean;
-    }>(`/skill-exchange/posts?${skillQueryString(query)}`, { token }),
+    apiRequest<{ posts: SkillPost[]; limit: number; offset: number; has_more: boolean }>(
+      `/skill-exchange/posts?${skillQueryString(query)}`,
+      { token },
+    ),
 
   get: (token: string, postId: number) =>
-    apiRequest<{ post: SkillPost }>(`/skill-exchange/posts/${postId}`, {
-      token,
-    }),
+    apiRequest<{ post: SkillPost }>(`/skill-exchange/posts/${postId}`, { token }),
 
   create: (token: string, post: NewSkillPost) =>
-    apiRequest<{ message: string; post: SkillPost }>("/skill-exchange/posts", {
-      method: "POST",
+    apiRequest<{ message: string; post: SkillPost }>('/skill-exchange/posts', {
+      method: 'POST',
       body: post,
       token,
     }),
 
   update: (token: string, postId: number, update: SkillPostUpdate) =>
-    apiRequest<{ message: string; post: SkillPost }>(
-      `/skill-exchange/posts/${postId}`,
-      {
-        method: "PATCH",
-        body: update,
-        token,
-      },
-    ),
+    apiRequest<{ message: string; post: SkillPost }>(`/skill-exchange/posts/${postId}`, {
+      method: 'PATCH',
+      body: update,
+      token,
+    }),
 
   remove: (token: string, postId: number) =>
-    apiRequest<{ message: string; post_id: number }>(
-      `/skill-exchange/posts/${postId}`,
-      {
-        method: "DELETE",
-        token,
-      },
-    ),
+    apiRequest<{ message: string; post_id: number }>(`/skill-exchange/posts/${postId}`, {
+      method: 'DELETE',
+      token,
+    }),
 
-  summary: (token: string) =>
-    apiRequest<SkillSummary>("/skill-exchange/summary", { token }),
+  summary: (token: string) => apiRequest<SkillSummary>('/skill-exchange/summary', { token }),
 };
 
 export type SkillComment = {
@@ -639,54 +579,37 @@ export const COMMENT_MAX_LENGTH = 1000;
 
 export const skillCommentsApi = {
   list: (token: string, postId: number) =>
-    apiRequest<{ comments: SkillComment[] }>(
-      `/skill-exchange/posts/${postId}/comments`,
-      { token },
-    ),
+    apiRequest<{ comments: SkillComment[] }>(`/skill-exchange/posts/${postId}/comments`, { token }),
 
   /** parentCommentId: only the post's owner can reply to a (top-level) comment. */
-  add: (
-    token: string,
-    postId: number,
-    body: string,
-    parentCommentId?: number,
-  ) =>
-    apiRequest<{ message: string; comment: SkillComment }>(
-      `/skill-exchange/posts/${postId}/comments`,
-      {
-        method: "POST",
-        body: {
-          body,
-          ...(parentCommentId && { parent_comment_id: parentCommentId }),
-        },
-        token,
-      },
-    ),
+  add: (token: string, postId: number, body: string, parentCommentId?: number) =>
+    apiRequest<{ message: string; comment: SkillComment }>(`/skill-exchange/posts/${postId}/comments`, {
+      method: 'POST',
+      body: { body, ...(parentCommentId && { parent_comment_id: parentCommentId }) },
+      token,
+    }),
 
   remove: (token: string, commentId: number) =>
-    apiRequest<{ message: string; comment_id: number }>(
-      `/skill-exchange/comments/${commentId}`,
-      {
-        method: "DELETE",
-        token,
-      },
-    ),
+    apiRequest<{ message: string; comment_id: number }>(`/skill-exchange/comments/${commentId}`, {
+      method: 'DELETE',
+      token,
+    }),
 };
 
 // ---------- Notifications (/notifications) ----------
 
 export type NotificationType =
-  | "general"
-  | "event_reminder"
-  | "announcement"
-  | "message_alert"
-  | "skill_comment"
-  | "skill_reply"
-  | "skill_interest"
-  | "skill_accepted"
-  | "skill_declined"
-  | "skill_cancelled"
-  | "skill_kudos_request";
+  | 'general'
+  | 'event_reminder'
+  | 'announcement'
+  | 'message_alert'
+  | 'skill_comment'
+  | 'skill_reply'
+  | 'skill_interest'
+  | 'skill_accepted'
+  | 'skill_declined'
+  | 'skill_cancelled'
+  | 'skill_kudos_request';
 
 export type AppNotification = {
   notification_id: number;
@@ -700,21 +623,15 @@ export type AppNotification = {
   /** null when the linked post no longer exists. */
   post_kind: SkillKind | null;
   engagement_id: number | null;
-  actor: Pick<
-    SkillAuthor,
-    "user_id" | "username" | "first_name" | "last_name"
-  > | null;
+  actor: Pick<SkillAuthor, 'user_id' | 'username' | 'first_name' | 'last_name'> | null;
 };
 
 export const notificationsApi = {
-  list: (
-    token: string,
-    options: { limit?: number; offset?: number; unread?: boolean } = {},
-  ) => {
+  list: (token: string, options: { limit?: number; offset?: number; unread?: boolean } = {}) => {
     const params = [
       options.limit !== undefined && `limit=${options.limit}`,
       options.offset !== undefined && `offset=${options.offset}`,
-      options.unread && "unread=true",
+      options.unread && 'unread=true',
     ].filter(Boolean);
     return apiRequest<{
       notifications: AppNotification[];
@@ -722,25 +639,17 @@ export const notificationsApi = {
       limit: number;
       offset: number;
       has_more: boolean;
-    }>(`/notifications${params.length ? `?${params.join("&")}` : ""}`, {
-      token,
-    });
+    }>(`/notifications${params.length ? `?${params.join('&')}` : ''}`, { token });
   },
 
   markRead: (token: string, notificationId: number) =>
-    apiRequest<{ notification_id: number; unread_count: number }>(
-      `/notifications/${notificationId}/read`,
-      {
-        method: "POST",
-        token,
-      },
-    ),
+    apiRequest<{ notification_id: number; unread_count: number }>(`/notifications/${notificationId}/read`, {
+      method: 'POST',
+      token,
+    }),
 
   markAllRead: (token: string) =>
-    apiRequest<{ updated: number; unread_count: number }>(
-      "/notifications/read-all",
-      { method: "POST", token },
-    ),
+    apiRequest<{ updated: number; unread_count: number }>('/notifications/read-all', { method: 'POST', token }),
 };
 
 // ---------- Skill Exchange agreements ("engagements") ----------
@@ -788,72 +697,38 @@ type EngagementResponse = { message: string; engagement: SkillEngagement };
 
 export const engagementsApi = {
   /** Not on your own post; the time must sit inside one of the post's dates (and, for offers, not overlap a booked time). */
-  interest: (
-    token: string,
-    postId: number,
-    input: {
-      starts_at: string;
-      ends_at: string;
-      location?: string | null;
-      message?: string | null;
-    },
-  ) =>
-    apiRequest<EngagementResponse>(`/skill-exchange/posts/${postId}/interest`, {
-      method: "POST",
-      body: input,
-      token,
-    }),
+  interest: (token: string, postId: number, input: { starts_at: string; ends_at: string; location?: string | null; message?: string | null }) =>
+    apiRequest<EngagementResponse>(`/skill-exchange/posts/${postId}/interest`, { method: 'POST', body: input, token }),
 
   /** The poster gets every response; anyone else only their own. */
   forPost: (token: string, postId: number) =>
-    apiRequest<{ engagements: SkillEngagement[] }>(
-      `/skill-exchange/posts/${postId}/engagements`,
-      { token },
-    ),
+    apiRequest<{ engagements: SkillEngagement[] }>(`/skill-exchange/posts/${postId}/engagements`, { token }),
 
   get: (token: string, engagementId: number) =>
-    apiRequest<{ engagement: SkillEngagement }>(
-      `/skill-exchange/engagements/${engagementId}`,
-      { token },
-    ),
+    apiRequest<{ engagement: SkillEngagement }>(`/skill-exchange/engagements/${engagementId}`, { token }),
 
   accept: (token: string, engagementId: number, message?: string | null) =>
-    apiRequest<EngagementResponse>(
-      `/skill-exchange/engagements/${engagementId}/accept`,
-      { method: "POST", body: { message: message || null }, token },
-    ),
+    apiRequest<EngagementResponse>(`/skill-exchange/engagements/${engagementId}/accept`, { method: 'POST', body: { message: message || null }, token }),
 
   /** The other person is only told if there's a message. */
   decline: (token: string, engagementId: number, message?: string | null) =>
-    apiRequest<EngagementResponse>(
-      `/skill-exchange/engagements/${engagementId}/decline`,
-      { method: "POST", body: { message: message || null }, token },
-    ),
+    apiRequest<EngagementResponse>(`/skill-exchange/engagements/${engagementId}/decline`, { method: 'POST', body: { message: message || null }, token }),
 
   /** Accepted: either person cancels (the other is told). Pending: the sender withdraws it. */
   cancel: (token: string, engagementId: number, message?: string | null) =>
-    apiRequest<EngagementResponse>(
-      `/skill-exchange/engagements/${engagementId}/cancel`,
-      { method: "POST", body: { message: message || null }, token },
-    ),
+    apiRequest<EngagementResponse>(`/skill-exchange/engagements/${engagementId}/cancel`, { method: 'POST', body: { message: message || null }, token }),
 
   /** Poster, accepted only. Requests: the request becomes complete (awardKudos thanks the helper). Offers: asks the other person for Kudos. */
   complete: (token: string, engagementId: number, awardKudos?: boolean) =>
-    apiRequest<EngagementResponse>(
-      `/skill-exchange/engagements/${engagementId}/complete`,
-      {
-        method: "POST",
-        body: awardKudos === undefined ? {} : { award_kudos: awardKudos },
-        token,
-      },
-    ),
+    apiRequest<EngagementResponse>(`/skill-exchange/engagements/${engagementId}/complete`, {
+      method: 'POST',
+      body: awardKudos === undefined ? {} : { award_kudos: awardKudos },
+      token,
+    }),
 
   /** Completed only, once. Requests: the poster gives it. Offers: the person who was helped gives it. */
   kudos: (token: string, engagementId: number) =>
-    apiRequest<EngagementResponse>(
-      `/skill-exchange/engagements/${engagementId}/kudos`,
-      { method: "POST", body: {}, token },
-    ),
+    apiRequest<EngagementResponse>(`/skill-exchange/engagements/${engagementId}/kudos`, { method: 'POST', body: {}, token }),
 };
 
 /** The signed-in user's Skill Exchange numbers (Profile). */
@@ -864,10 +739,7 @@ export type SkillSummary = {
   /** Kudos received: requests and offers fulfilled. */
   kudos: number;
   /** Newest 3 of their posts. */
-  recent: Pick<
-    SkillPost,
-    "post_id" | "kind" | "title" | "status" | "created_at"
-  >[];
+  recent: Pick<SkillPost, 'post_id' | 'kind' | 'title' | 'status' | 'created_at'>[];
 };
 
 // ---------- Direct messages (/direct-messages) ----------
@@ -895,8 +767,8 @@ export const directMessagesApi = {
   // also means nobody can fake being someone else, sender_id never comes from the body.
   // <DirectMessage> = "response looks like a DirectMessage" -> sent.message_id etc. autocomplete.
   send: (token: string, receiverId: number, content: string) =>
-    apiRequest<DirectMessage>("/direct-messages", {
-      method: "POST", // POST = create something new.
+    apiRequest<DirectMessage>('/direct-messages', {
+      method: 'POST', // POST = create something new.
       body: { receiver_id: receiverId, content }, // app's camelCase -> API's snake_case, renamed here.
       token, // shorthand for token: token. apiRequest turns it into "Authorization: Bearer <token>".
     }),
@@ -904,15 +776,10 @@ export const directMessagesApi = {
   // whole back-and-forth between me + userId, oldest first (no paging yet).
   // GET is the default. response = { messages: [...] }, an object wrapping the array.
   conversation: (token: string, userId: number) =>
-    apiRequest<{ messages: DirectMessage[] }>(`/direct-messages/${userId}`, {
-      token,
-    }),
+    apiRequest<{ messages: DirectMessage[] }>(`/direct-messages/${userId}`, { token }),
 
   // everyone I've messaged (either direction) w/ the newest msg between us, newest first.
-  list: (token: string) =>
-    apiRequest<{ conversations: DmConversation[] }>("/direct-messages", {
-      token,
-    }),
+  list: (token: string) => apiRequest<{ conversations: DmConversation[] }>('/direct-messages', { token }),
 };
 
 // one row of the Chats list: the other person + the latest msg between us.
