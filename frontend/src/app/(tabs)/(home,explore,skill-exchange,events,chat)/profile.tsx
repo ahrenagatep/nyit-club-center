@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { AvatarPicker } from '@/components/avatar-picker';
 
 import {
     View,
@@ -260,10 +261,10 @@ export default function ProfileScreen() {
                 {/* Profile */}
                 <View style={styles.profileCard}>
                     <View style={styles.profileTop}>
-                        <View style={styles.avatar}>
+                        {/* <View style={styles.avatar}>
                             <Text style={styles.avatarIcon} importantForAccessibility="no">👤</Text>
-                        </View>
-
+                        </View> */}
+                        <AvatarPicker size={72}/>
                         <View style={styles.profileInfo}>
                             <Text style={styles.name}>{fullName}</Text>
                             {major ? <Text style={styles.major}>{major}</Text> : null}

@@ -136,10 +136,12 @@ type RequestOptions = {
   /** Supabase access token for protected routes. */
   token?: string;
   timeoutMs?: number;
+  rawBody?: Blob; // image/file sent as-is , not json
+  contentType?: string; // required when rawBody is used
 };
 
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { method = 'GET', body, token, timeoutMs = REQUEST_TIMEOUT_MS } = options;
+  const { method = 'GET', body, token, timeoutMs = REQUEST_TIMEOUT_MS, rawBody, contentType } = options;
   const controller = new AbortController();
   let timedOut = false;
   const timeout = setTimeout(() => {
@@ -153,11 +155,13 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
       method,
       headers: {
         Accept: 'application/json',
-        ...(body !== undefined && { 'Content-Type': 'application/json' }),
+        ...(rawBody
+          ? contentType && { 'Content-Type': contentType }
+          : body !== undefined && { 'Content-Type': 'application/json' }),
         ...(token && { Authorization: `Bearer ${token}` }),
         ...(isDevTunnel && { 'X-Tunnel-Skip-AntiPhishing-Page': 'true' }),
       },
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: rawBody ?? (body !== undefined ? JSON.stringify(body) : undefined),
       signal: controller.signal,
     });
   } catch {
@@ -297,6 +301,18 @@ export const usersApi = {
   /** Other students whose name or username contains `q` (2–50 chars), up to 20, never yourself. */
   search: (token: string, q: string) =>
     apiRequest<{ users: UserSearchResult[] }>(`/users/search?q=${encodeURIComponent(q)}`, { token }),
+  
+  uploadAvatar: (token: string, image: Blob) =>
+    apiRequest<{ message: string; user: AuthUser }>('/users/me/avatar', {
+      method: 'PUT',
+      token,
+      rawBody: image,
+      contentType: image.type,
+      timeoutMs: 30000, // uploads are slower than normal calls
+    }),
+
+  removeAvatar: (token: string) =>
+    apiRequest<{ message: string; user: AuthUser }>('/users/me/avatar', { method: 'DELETE', token }),
 };
 
 /** A student found by GET /users/search (public fields only; no email). */
