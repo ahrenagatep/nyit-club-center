@@ -1,5 +1,6 @@
 // the signed-in user's own profile: GET /users/me, PATCH /users/me,
 // PUT /users/me/avatar, DELETE /users/me/avatar
+// GET /users/:id -> { user, clubs } another student's public profile
 // requireAuth runs first and sets req.user from the users row linked to the token
 
 const pool = require('../config/db');
@@ -199,12 +200,12 @@ async function searchUsers(req, res) {
   try {
     const result = await pool.query(
       `SELECT user_id::int AS user_id, username, first_name, last_name, major, school_year, profile_image
-       FROM users
-       WHERE user_id <> $1
-         AND (username ILIKE $2 OR concat_ws(' ', first_name, last_name) ILIKE $2)
-       ORDER BY (username ILIKE $3 OR concat_ws(' ', first_name, last_name) ILIKE $3) DESC,
+        FROM users
+        WHERE user_id <> $1
+        AND (username ILIKE $2 OR concat_ws(' ', first_name, last_name) ILIKE $2)
+        ORDER BY (username ILIKE $3 OR concat_ws(' ', first_name, last_name) ILIKE $3) DESC,
                 first_name, last_name, user_id
-       LIMIT ${SEARCH_LIMIT}`,
+        LIMIT ${SEARCH_LIMIT}`,
       [req.user.user_id, `%${escaped}%`, `${escaped}%`]
     );
     res.json({ users: result.rows });
@@ -214,4 +215,41 @@ async function searchUsers(req, res) {
   }
 }
 
-module.exports = { getMe, updateMe, uploadAvatar, deleteAvatar, searchUsers };
+// GET /users/:id -> { user, clubs } another student's public profile
+async function getUserProfile(req, res) {
+  const userId = Number(req.params.id);
+
+  if (!Number.isInteger(userId) || userId < 1) {
+    return res.status(400).json({ error: 'Invalid user ID' });
+  }
+
+  try {
+    const userResult = await pool.query(
+      `SELECT user_id::int AS user_id, username, first_name, last_name, major, school_year, bio, profile_image
+      FROM users
+      WHERE user_id = $1`,
+      [userId]
+    );
+
+    if (userResult.rows.length === 0) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+    
+    const clubsResult = await pool.query(
+      `SELECT c.club_id, c.name, c.category, (SELECT COUNT(*) FROM memberships m2 WHERE m2.club_id = c.club_id AND m2.status = 'active')::int AS member_count, m.role
+        FROM clubs c
+        JOIN memberships m ON m.club_id = c.club_id
+        WHERE m.user_id = $1 AND m.status = 'active'
+        ORDER BY m.joined_at DESC`,
+      [userId]
+    );
+
+    console.log(`Retrieved user profile: ${JSON.stringify(userResult.rows[0].first_name + ' ' + userResult.rows[0].last_name)}`);
+    res.json({ user: userResult.rows[0], clubs: clubsResult.rows });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Failed to get user profile' });
+  }
+}
+
+module.exports = { getMe, updateMe, uploadAvatar, deleteAvatar, searchUsers, getUserProfile };

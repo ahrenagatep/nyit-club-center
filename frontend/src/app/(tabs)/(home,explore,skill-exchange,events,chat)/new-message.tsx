@@ -156,15 +156,19 @@ export default function NewMessageScreen() {
               const time = formatListTime(c.last_sent_at);
               const preview = previewText(c);
               return (
-                <Pressable
-                  key={`chat-${c.user_id}`}
-                  style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-                  onPress={() => openChat(c.user_id, name)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${name}, ${time}: ${preview}`}
-                  accessibilityHint="Opens the conversation">
-                  <ChatAvatar name={name} imageUrl={c.profile_image} size={44} />
-                  <View style={styles.rowText}>
+                <View key={`chat-${c.user_id}`} style={styles.row}>
+                  <Pressable
+                    onPress={() => router.push({ pathname: '/user/[id]', params: { id: String(c.user_id) } })}
+                    accessibilityRole="button"
+                    accessibilityLabel={`View ${name}'s profile`}>
+                    <ChatAvatar name={name} imageUrl={c.profile_image} size={44} />
+                  </Pressable>
+                  <Pressable
+                    style={({ pressed }) => [styles.rowText, pressed && styles.pressed]}
+                    onPress={() => openChat(c.user_id, name)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${name}, ${time}: ${preview}`}
+                    accessibilityHint="Opens the conversation">
                     <View style={styles.rowTop}>
                       <Text style={styles.name} numberOfLines={1}>
                         {name}
@@ -174,8 +178,8 @@ export default function NewMessageScreen() {
                     <Text style={styles.detail} numberOfLines={1}>
                       {preview}
                     </Text>
-                  </View>
-                </Pressable>
+                  </Pressable>
+                </View>
               );
             })}
           </>
@@ -204,23 +208,27 @@ export default function NewMessageScreen() {
             const name = fullName(p);
             const detail = [`@${p.username}`, p.major, p.school_year].filter(Boolean).join(' · ');
             return (
-              <Pressable
-                key={`user-${p.user_id}`}
-                style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-                onPress={() => openChat(p.user_id, name)}
-                accessibilityRole="button"
-                accessibilityLabel={`${name}, ${detail}`}
-                accessibilityHint="Starts a conversation">
-                <ChatAvatar name={name} imageUrl={p.profile_image} size={44} />
-                <View style={styles.rowText}>
+              <View key={`user-${p.user_id}`} style={styles.row}>
+                <Pressable
+                  onPress={() => router.push({ pathname: '/user/[id]', params: { id: String(p.user_id) } })}
+                  accessibilityRole="button"
+                  accessibilityLabel={`View ${name}'s profile`}>
+                  <ChatAvatar name={name} imageUrl={p.profile_image} size={44} />
+                </Pressable>
+                <Pressable
+                  style={({ pressed }) => [styles.rowText, pressed && styles.pressed]}
+                  onPress={() => openChat(p.user_id, name)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${name}, ${detail}`}
+                  accessibilityHint="Starts a conversation">
                   <Text style={styles.name} numberOfLines={1}>
                     {name}
                   </Text>
                   <Text style={styles.detail} numberOfLines={1}>
                     {detail}
                   </Text>
-                </View>
-              </Pressable>
+                </Pressable>
+              </View>
             );
           })
         )}

@@ -1,7 +1,7 @@
 // /users/me: the signed-in user's own profile (any role, own row only); /users/search: find other students
 
 const express = require('express');
-const { getMe, updateMe, uploadAvatar, deleteAvatar, searchUsers } = require('../controllers/usersController');
+const { getMe, updateMe, uploadAvatar, deleteAvatar, searchUsers, getUserProfile } = require('../controllers/usersController');
 const { requireAuth } = require('../middleware/auth');
 const { requireProfile } = require('../middleware/requireProfile');
 
@@ -16,5 +16,6 @@ router.get('/me', requireAuth, getMe);       // returns { user }
 router.patch('/me', requireAuth, updateMe);  // body: any of { major, school_year, bio }; returns { message, user }
 router.put('/me/avatar', requireAuth, requireProfile, readImage, uploadAvatar);  // body: the image file, Content-Type image/jpeg or image/png; returns { message, user }
 router.delete('/me/avatar', requireAuth, requireProfile, deleteAvatar);          // returns { message, user }
+router.get('/:id', requireAuth, requireProfile, getUserProfile);  // another student's public profile -> { user, clubs }
 
 module.exports = router;
