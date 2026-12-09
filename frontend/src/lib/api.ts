@@ -301,6 +301,10 @@ export const usersApi = {
   /** Other students whose name or username contains `q` (2–50 chars), up to 20, never yourself. */
   search: (token: string, q: string) =>
     apiRequest<{ users: UserSearchResult[] }>(`/users/search?q=${encodeURIComponent(q)}`, { token }),
+
+  /** another student's public profile , including the clubs they are a member of */
+  get: (token: string, userId: number) =>
+    apiRequest<UserProfile>(`/users/${userId}`, { token }),
   
   uploadAvatar: (token: string, image: Blob) =>
     apiRequest<{ message: string; user: AuthUser }>('/users/me/avatar', {
@@ -324,6 +328,18 @@ export type UserSearchResult = {
   major: string | null;
   school_year: SchoolYear | null;
   profile_image: string | null;
+};
+
+/** Another student's public profile, from GET /users/:id. */
+export type UserProfile = {
+  user: UserSearchResult & { bio: string | null };
+  clubs: {
+    club_id: number;
+    name: string;
+    category: string | null;
+    member_count: number;
+    role: 'member' | 'officer' | 'president';
+  }[]; // array of clubs the user is a member of
 };
 
 /** Same limits the backend checks in GET /users/search. */

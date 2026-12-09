@@ -21,7 +21,7 @@ import {
   type NativeSyntheticEvent,
   type TextInputKeyPressEventData,
 } from 'react-native';
-import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 
 import { ScreenHeader } from '@/components/screen-header';
 import type { ThemeColors } from '@/constants/theme';
@@ -222,7 +222,20 @@ export default function DmChatScreen() {
 
   return (
     <View style={styles.container}>
-      <ScreenHeader title={otherName} subtitle="Direct Message" />
+      <ScreenHeader
+        title={otherName}
+        subtitle="Direct Message"
+        right={
+          userId ? (
+            <Pressable
+              onPress={() => router.push({ pathname: '/user/[id]', params: { id: String(userId) } })}
+              accessibilityRole="button"
+              accessibilityLabel={`View ${otherName}'s profile`}>
+              <Text style={{ color: colors.onHeader, fontWeight: 'bold', fontSize: 16 }}>Profile</Text>
+            </Pressable>
+          ) : undefined
+        }
+      />
 
       {/* pushes the msg box up above the keyboard on iOS. Android already resizes the window itself. */}
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
