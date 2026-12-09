@@ -150,7 +150,7 @@ export default function AdminScreen() {
                                             value={reason}
                                             onChangeText={setReason}
                                             placeholder="e.g. A similar club already exists."
-                                            placeholderTextColor={colors.placeholder}
+                                            placeholderTextColor={colors.placeholderOnSurface}
                                             multiline={true}
                                             textAlignVertical="top"
                                             maxLength={500}
@@ -204,7 +204,7 @@ export default function AdminScreen() {
                                             accessibilityRole="button"
                                         >
                                             {busy ? (
-                                                <ActivityIndicator color={colors.onPrimary} />
+                                                <ActivityIndicator color={colors.onPrimaryOnSurface} />
                                             ) : (
                                                 <Text style={styles.primaryButtonText}>Approve</Text>
                                             )}
@@ -242,6 +242,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
         color: colors.text,
         marginBottom: 12,
     },
+    // each request is a card (`surface`), so everything drawn inside it uses the *OnSurface jobs
     card: {
         borderWidth: 1,
         borderColor: colors.borderAnnouncements,
@@ -253,11 +254,11 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     cardTitle: {
         fontSize: 17,
         fontWeight: "bold",
-        color: colors.text,
+        color: colors.textOnSurface,
     },
     cardText: {
         fontSize: 14,
-        color: colors.textMuted,
+        color: colors.textMutedOnSurface,
         marginTop: 4,
     },
     loading: {
@@ -274,7 +275,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     description: {
         fontSize: 15,
         lineHeight: 21,
-        color: colors.text,
+        color: colors.textOnSurface,
         marginTop: 10,
     },
     rejectBox: {
@@ -283,13 +284,13 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     label: {
         fontSize: 14,
         fontWeight: "600",
-        color: colors.textLabel,
+        color: colors.textLabelOnSurface,
         marginBottom: 6,
     },
     input: {
         minHeight: 90,
         borderWidth: 1,
-        borderColor: colors.border,
+        borderColor: colors.borderOnSurface,
         borderRadius: 10,
         paddingHorizontal: 12,
         paddingVertical: 10,
@@ -306,12 +307,12 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
         flex: 1,
         minHeight: 46,
         borderRadius: 12,
-        backgroundColor: colors.primary,
+        backgroundColor: colors.primaryOnSurface,
         justifyContent: "center",
         alignItems: "center",
     },
     primaryButtonText: {
-        color: colors.onPrimary,
+        color: colors.onPrimaryOnSurface,
         fontSize: 16,
         fontWeight: "bold",
     },
@@ -320,12 +321,12 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
         minHeight: 46,
         borderRadius: 12,
         borderWidth: 1,
-        borderColor: colors.border,
+        borderColor: colors.borderOnSurface,
         justifyContent: "center",
         alignItems: "center",
     },
     secondaryButtonText: {
-        color: colors.text,
+        color: colors.textOnSurface,
         fontSize: 16,
         fontWeight: "600",
     },

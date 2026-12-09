@@ -260,7 +260,7 @@ export default function DmChatScreen() {
             onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })}
             ListEmptyComponent={
               <Text style={styles.emptyText}>
-                No messages yet. Say hi to {otherName.split(' ')[0]} 👋
+                No messages yet. Say hi to {otherName.split(' ')[0]}!
               </Text>
             }
           />

@@ -27,7 +27,7 @@ export default function MyClubsScreen() {
 
       {clubs.length === 0 ? (
         <EmptyState
-          emoji="🔍"
+          icon="search"
           title="You haven't joined any clubs yet"
           message="Browse clubs and tap Join Club to add them here."
         />

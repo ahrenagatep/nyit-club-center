@@ -9,6 +9,7 @@ import {
   Platform,
 } from "react-native";
 import { router } from "expo-router";
+import { AppIcon } from "@/components/app-icon";
 import { HeaderActions } from "@/components/header-actions";
 
 import {
@@ -100,7 +101,7 @@ export default function HomeScreen() {
             accessibilityLabel="Search"
             accessibilityHint="Shows matching clubs and events on the Explore tab"
           >
-            <Text style={styles.searchIcon}>🔍</Text>
+            <AppIcon name="search" size={22} style={styles.searchIcon} />
           </Pressable>
 
           <TextInput
@@ -187,7 +188,7 @@ export default function HomeScreen() {
               accessibilityLabel={`${club.name}, ${members} members, ${club.category}`}
               accessibilityHint="Opens the club page"
             >
-              <Text style={styles.clubEmoji}>{club.emoji}</Text>
+              <AppIcon name={club.icon} size={38} style={styles.clubIcon} />
 
               <Text style={styles.clubName}>{club.name}</Text>
 
@@ -221,10 +222,10 @@ export default function HomeScreen() {
       {upcoming.loading ? (
         <Text style={styles.recommendedMessage}>Loading events…</Text>
       ) : upcoming.error ? (
-        <EmptyState emoji="⚠️" title="Couldn't load events" message={upcoming.error} />
+        <EmptyState icon="warning" title="Couldn't load events" message={upcoming.error} />
       ) : upcoming.events.length === 0 ? (
         <EmptyState
-          emoji="📅"
+          icon="calendar"
           title="No upcoming events"
           message="Check back later for new events from your clubs."
         />
@@ -252,7 +253,7 @@ export default function HomeScreen() {
 
       {yourClubs.length === 0 ? (
         <EmptyState
-          emoji="🔍"
+          icon="search"
           title="You haven't joined any clubs yet"
           message="Tap See all above to browse clubs."
         />
@@ -353,7 +354,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
 
   searchIcon: {
-    fontSize: 22,
     marginRight: 10,
   },
 
@@ -414,8 +414,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     backgroundColor: colors.surface,
   },
 
-  clubEmoji: {
-    fontSize: 37,
+  clubIcon: {
     marginBottom: 16,
   },
 

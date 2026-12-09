@@ -10,6 +10,7 @@ import { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 
+import { AppIcon, IconText } from '@/components/app-icon';
 import { FormField } from '@/components/form-field';
 import { ScreenHeader } from '@/components/screen-header';
 import { ENGAGEMENT_STATUS, KudosBadge, authorName, initials } from '@/components/skill-cards';
@@ -45,9 +46,9 @@ function PersonCard({ person, role, showContact }: { person: SkillAuthor; role: 
           <KudosBadge count={person.kudos} />
         </View>
         {showContact && (
-          <Text style={styles.contact} selectable accessibilityLabel={`Email ${person.nyit_email}`}>
-            ✉️ {person.nyit_email}
-          </Text>
+          <IconText icon="mail" size={17} textStyle={styles.contact} selectable accessibilityLabel={`Email ${person.nyit_email}`}>
+            {person.nyit_email}
+          </IconText>
         )}
       </View>
     </View>
@@ -169,9 +170,9 @@ export default function EngagementScreen() {
       ? "Withdraw your response? The poster won't be notified."
       : `Cancel this agreement? ${otherName} will be notified${note.trim() ? ' with your message' : ''}.`,
     complete: isRequest
-      ? `Mark this request complete? It leaves the Requests list${awardKudos ? `, and ${authorName(responder)} gets Kudos ⭐` : ''}.`
+      ? `Mark this request complete? It leaves the Requests list${awardKudos ? `, and ${authorName(responder)} gets Kudos` : ''}.`
       : `Mark this complete? ${authorName(responder)} will be asked to give you Kudos.`,
-    kudos: `Give ${authorName(kudosReceiver)} Kudos ⭐? It counts toward the requests and offers they've fulfilled.`,
+    kudos: `Give ${authorName(kudosReceiver)} Kudos? It counts toward the requests and offers they've fulfilled.`,
   };
   const yesLabel: Record<Action, string> = {
     accept: 'Yes, accept',
@@ -236,8 +237,8 @@ export default function EngagementScreen() {
         </Pressable>
 
         <View style={styles.details}>
-          <Text style={styles.detail}>🗓 {formatSlot(e)}</Text>
-          <Text style={styles.detail}>📍 {e.location || 'No place set yet'}</Text>
+          <IconText icon="calendar" size={17} textStyle={styles.detail}>{formatSlot(e)}</IconText>
+          <IconText icon="pin" size={17} textStyle={styles.detail}>{e.location || 'No place set yet'}</IconText>
           <Text style={styles.meta}>
             Sent {timeAgo(e.created_at)} ({formatPostDate(e.created_at)})
           </Text>
@@ -268,7 +269,7 @@ export default function EngagementScreen() {
               style={({ pressed }) => [boxStyles.secondary, styles.messageButton, pressed && styles.pressed]}
               accessibilityRole="button"
               accessibilityLabel={`Message ${authorName(other)}`}>
-              <Text style={styles.secondaryText}>💬 Message {other.first_name || authorName(other)}</Text>
+              <IconText icon="chat" size={18} textStyle={styles.secondaryText}>Message {other.first_name || authorName(other)}</IconText>
             </Pressable>
           </View>
         ) : (
@@ -344,9 +345,12 @@ export default function EngagementScreen() {
             </Text>
             {isRequest && (
               <View style={styles.switchRow}>
-                <Text style={styles.switchLabel} nativeID="kudos-label">
-                  Give {authorName(responder)} Kudos ⭐
-                </Text>
+                <View style={styles.kudosLabel}>
+                  <Text style={[styles.switchLabel, styles.kudosLabelText]} nativeID="kudos-label">
+                    Give {authorName(responder)} Kudos
+                  </Text>
+                  <AppIcon name="star" size={17} />
+                </View>
                 <OnSurface>
                   <ThemedSwitch
                     value={awardKudos}
@@ -370,14 +374,13 @@ export default function EngagementScreen() {
         {completed && (
           <View style={styles.kudosBox}>
             {e.kudos_given ? (
-              <Text style={styles.kudosText}>
-                ⭐{' '}
+              <IconText icon="star" size={18} textStyle={styles.kudosText}>
                 {iGiveKudos
                   ? `You gave ${authorName(kudosReceiver)} Kudos.`
                   : e.is_poster || e.is_requester
                     ? `${otherName} gave you Kudos.`
                     : 'Kudos given.'}
-              </Text>
+              </IconText>
             ) : iGiveKudos ? (
               confirming !== 'kudos' && (
                 <>
@@ -389,7 +392,7 @@ export default function EngagementScreen() {
                     style={({ pressed }) => [boxStyles.primary, pressed && styles.pressed]}
                     accessibilityRole="button"
                     accessibilityLabel={`Give ${authorName(kudosReceiver)} Kudos`}>
-                    <Text style={boxStyles.primaryText}>⭐ Give {authorName(kudosReceiver)} Kudos</Text>
+                    <IconText icon="star" size={18} textStyle={boxStyles.primaryText}>Give {authorName(kudosReceiver)} Kudos</IconText>
                   </Pressable>
                 </>
               )
@@ -612,6 +615,19 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontSize: 15,
     color: colors.textOnSurface,
     paddingRight: 12,
+  },
+  // "Give … Kudos" + star, beside the switch
+  kudosLabel: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingRight: 12,
+  },
+  kudosLabelText: {
+    flex: 0,
+    flexShrink: 1,
+    paddingRight: 0,
   },
   kudosBox: {
     backgroundColor: colors.kudosSurface,

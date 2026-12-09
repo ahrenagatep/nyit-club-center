@@ -8,6 +8,7 @@ import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 
+import { IconText } from '@/components/app-icon';
 import { EmptyState } from '@/components/club-cards';
 import { NotificationBell } from '@/components/notification-bell';
 import { ScreenHeader } from '@/components/screen-header';
@@ -148,7 +149,7 @@ export default function SkillPostScreen() {
         {loading ? (
           <ActivityIndicator style={styles.spinner} size="large" color={colors.primary} accessibilityLabel="Loading post" />
         ) : notFound ? (
-          <EmptyState emoji="🗑️" title="Post not found" message="It may have been deleted by the poster." />
+          <EmptyState icon="trash" title="Post not found" message="It may have been deleted by the poster." />
         ) : (
           <View style={styles.center}>
             <Text style={styles.errorText} accessibilityRole="alert">
@@ -319,19 +320,19 @@ export default function SkillPostScreen() {
         <Text style={styles.sectionTitle} accessibilityRole="header">
           Location
         </Text>
-        <Text style={styles.text}>
-          📍 {post.location || 'No location set'}
+        <IconText icon="pin" size={18} textStyle={styles.text}>
+          {post.location || 'No location set'}
           {post.location_flexible || !post.location ? ' · Flexible: you can suggest a place' : ' · Not flexible'}
-        </Text>
+        </IconText>
 
         <Text style={styles.sectionTitle} accessibilityRole="header">
           {post.kind === 'offer' ? 'Available' : 'When'}
         </Text>
         {upcoming.length ? (
           upcoming.map((slot) => (
-            <Text key={`${slot.starts_at}-${slot.ends_at}`} style={styles.slot}>
-              🗓 {formatSlot(slot)}
-            </Text>
+            <IconText key={`${slot.starts_at}-${slot.ends_at}`} icon="calendar" size={17} textStyle={styles.slot}>
+              {formatSlot(slot)}
+            </IconText>
           ))
         ) : (
           <Text style={styles.meta}>All of this post's dates have passed.</Text>
@@ -346,9 +347,9 @@ export default function SkillPostScreen() {
           <>
             <Text style={styles.busyTitle}>Already booked</Text>
             {post.busy.map((booked) => (
-              <Text key={`${booked.starts_at}-${booked.ends_at}`} style={styles.busy}>
-                ⛔ {formatSlot(booked)}
-              </Text>
+              <IconText key={`${booked.starts_at}-${booked.ends_at}`} icon="no-entry" size={16} textStyle={styles.busy}>
+                {formatSlot(booked)}
+              </IconText>
             ))}
           </>
         ) : null}
@@ -360,14 +361,12 @@ export default function SkillPostScreen() {
                 <Text style={styles.actionTitle} accessibilityRole="header">
                   {mine.status === 'pending' ? `Waiting for ${poster} to reply` : `You're all set with ${poster}`}
                 </Text>
-                <Text style={styles.boxText}>
-                  🗓 {formatSlot(mine)}
-                  {mine.location ? ` · 📍 ${mine.location}` : ''}
-                </Text>
+                <IconText icon="calendar" size={17} textStyle={styles.boxText}>{formatSlot(mine)}</IconText>
+                {mine.location ? <IconText icon="pin" size={17} textStyle={styles.boxText}>{mine.location}</IconText> : null}
                 {mine.status === 'accepted' && (
-                  <Text style={styles.contact} selectable accessibilityLabel={`Contact ${poster} at ${post.author.nyit_email}`}>
-                    ✉️ {post.author.nyit_email}
-                  </Text>
+                  <IconText icon="mail" size={17} textStyle={styles.contact} selectable accessibilityLabel={`Contact ${poster} at ${post.author.nyit_email}`}>
+                    {post.author.nyit_email}
+                  </IconText>
                 )}
                 <Pressable
                   onPress={() => openEngagement(mine.engagement_id)}
@@ -384,7 +383,9 @@ export default function SkillPostScreen() {
                   style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}
                   accessibilityRole="button"
                   accessibilityLabel={post.kind === 'request' ? 'I can help' : 'Request this offer'}>
-                  <Text style={styles.primaryButtonText}>{post.kind === 'request' ? '🙋 I can help' : '📩 Request this offer'}</Text>
+                  <IconText icon={post.kind === 'request' ? 'raise-hand' : 'mail'} size={20} gap={8} textStyle={styles.primaryButtonText}>
+                    {post.kind === 'request' ? 'I can help' : 'Request this offer'}
+                  </IconText>
                 </Pressable>
                 <Text style={styles.boxMeta}>You'll pick a time inside {poster}'s dates. {poster} then accepts or declines.</Text>
               </>
@@ -430,8 +431,8 @@ export default function SkillPostScreen() {
                         <Text style={[styles.responseStatusText, { color: colors[status.fg] }]}>{status.label}</Text>
                       </View>
                     </View>
-                    <Text style={styles.slot}>🗓 {formatSlot(r)}</Text>
-                    {r.location ? <Text style={styles.meta}>📍 {r.location}</Text> : null}
+                    <IconText icon="calendar" size={17} textStyle={styles.slot}>{formatSlot(r)}</IconText>
+                    {r.location ? <IconText icon="pin" size={15} textStyle={styles.meta}>{r.location}</IconText> : null}
                     {r.message ? (
                       <Text style={styles.responseMessage} numberOfLines={2}>
                         "{r.message}"

@@ -7,6 +7,7 @@ import {
     ScrollView,
     StyleSheet,
 } from "react-native";
+import { AppIcon, IconText } from "@/components/app-icon";
 import { HeaderActions } from "@/components/header-actions";
 
 import { EmptyState, openEvent } from "@/components/club-cards";
@@ -109,14 +110,14 @@ export default function EventsScreen() {
             return <Text style={styles.statusText}>Loading events…</Text>;
         }
         if (state.error) {
-            return <EmptyState emoji="⚠️" title="Couldn't load events" message={state.error} />;
+            return <EmptyState icon="warning" title="Couldn't load events" message={state.error} />;
         }
         return shown.length === 0 ? emptyState : null;
     };
 
     const emptyState = (
         <EmptyState
-            emoji="📅"
+            icon="calendar"
             title={goingOnly ? "You haven't RSVP'd yet" : "No events found"}
             message={
                 goingOnly
@@ -173,9 +174,7 @@ export default function EventsScreen() {
             {/* Search & Filter card */}
             <View style={styles.searchCard}>
                 <View style={styles.searchBar}>
-                    <Text style={styles.searchIcon} importantForAccessibility="no">
-                        🔍
-                    </Text>
+                    <AppIcon name="search" size={20} style={styles.searchIcon} />
 
                     <TextInput
                         style={styles.searchInput}
@@ -304,8 +303,8 @@ export default function EventsScreen() {
                                               </View>
                                           </View>
 
-                                          <Text style={styles.detailText}>🕔 {time}</Text>
-                                          <Text style={styles.detailText}>📍 {event.location}</Text>
+                                          <IconText icon="clock" style={styles.detailRow} textStyle={styles.detailText}>{time}</IconText>
+                                          <IconText icon="pin" style={styles.detailRow} textStyle={styles.detailText}>{event.location}</IconText>
                                       </Pressable>
 
                                       <View style={styles.eventBottom}>
@@ -584,7 +583,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     },
 
     searchIcon: {
-        fontSize: 20,
         marginRight: 10,
     },
 
@@ -698,10 +696,13 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
         fontWeight: "600",
     },
 
+    detailRow: {
+        marginTop: 5,
+    },
+
     detailText: {
         fontSize: 14,
         color: colors.textMutedOnSurface,
-        marginTop: 5,
     },
 
     eventBottom: {
@@ -734,7 +735,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     },
 
     rsvpActiveText: {
-        color: colors.textAccent,
+        color: colors.textAccentOnSurface,
     },
 
     eventCategory: {

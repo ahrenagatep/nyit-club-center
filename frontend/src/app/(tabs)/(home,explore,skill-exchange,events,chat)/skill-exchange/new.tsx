@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 
+import { IconText } from '@/components/app-icon';
 import { FormField } from '@/components/form-field';
 import { ScreenHeader } from '@/components/screen-header';
 import { KIND_LABEL } from '@/components/skill-cards';
@@ -206,16 +207,16 @@ export default function SkillPostFormScreen() {
 
           {original ? (
             <View style={styles.locked} accessible accessibilityLabel={`Locked: ${original.title}`}>
-              <Text style={styles.lockedLabel}>🔒 {KIND_LABEL[original.kind]}</Text>
+              <IconText icon="lock" size={15} gap={5} textStyle={styles.lockedLabel}>{KIND_LABEL[original.kind]}</IconText>
               <Text style={styles.lockedTitle}>{original.title}</Text>
-              <Text style={styles.lockedMeta}>
-                📍 {original.location || 'No location set'}
+              <IconText icon="pin" size={15} gap={5} textStyle={styles.lockedMeta}>
+                {original.location || 'No location set'}
                 {original.location && original.location_flexible ? ' (flexible)' : ''}
-              </Text>
+              </IconText>
               {(original.slots ?? []).slice(0, 4).map((slot) => (
-                <Text key={`${slot.starts_at}-${slot.ends_at}`} style={styles.lockedMeta}>
-                  🗓 {formatSlot(slot)}
-                </Text>
+                <IconText key={`${slot.starts_at}-${slot.ends_at}`} icon="calendar" size={15} gap={5} textStyle={styles.lockedMeta}>
+                  {formatSlot(slot)}
+                </IconText>
               ))}
               {(original.slots?.length ?? 0) > 4 && (
                 <Text style={styles.lockedMeta}>+ {(original.slots?.length ?? 0) - 4} more dates</Text>

@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 
+import { IconText } from '@/components/app-icon';
 import { FormField } from '@/components/form-field';
 import { MonthCalendar } from '@/components/month-calendar';
 import { ScreenHeader } from '@/components/screen-header';
@@ -175,7 +176,7 @@ export default function InterestScreen() {
               {isRequest ? `${poster} needs help with:` : `${poster} is offering:`}
             </Text>
             <Text style={styles.summaryTitle}>{post.title}</Text>
-            <Text style={styles.summaryText}>📍 {post.location || 'No location set'}</Text>
+            <IconText icon="pin" size={16} textStyle={styles.summaryText}>{post.location || 'No location set'}</IconText>
           </View>
 
           {unavailable ? (
@@ -258,7 +259,7 @@ export default function InterestScreen() {
               )}
 
               {locationLocked ? (
-                <Text style={styles.fixedPlace}>📍 Meets at {post.location} (set by {poster})</Text>
+                <IconText icon="pin" size={16} textStyle={styles.fixedPlace}>Meets at {post.location} (set by {poster})</IconText>
               ) : (
                 <FormField
                   label="Where (optional)"

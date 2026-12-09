@@ -9,6 +9,7 @@ import {
 } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 
+import { AppIcon } from "@/components/app-icon";
 import { ChatAvatar } from "@/components/chat-avatar";
 import { HeaderActions } from "@/components/header-actions";
 import type { ThemeColors } from "@/constants/theme";
@@ -127,7 +128,7 @@ export default function ChatScreen() {
 
                         {groupChats.length === 0 ? (
                             <View style={styles.emptyContainer}>
-                                <Text style={styles.emptyIcon}>💬</Text>
+                                <AppIcon name="chat" size={46} style={styles.emptyIcon} />
                                 <Text style={styles.emptyTitle}> No chats yet</Text>
                                 <Text style={styles.emptyText}>Conversations for clubs will appear here once you join a club</Text>
                             </View>
@@ -180,7 +181,7 @@ export default function ChatScreen() {
                             <ActivityIndicator style={styles.loading} size="large" color={colors.primary} accessibilityLabel="Loading messages" />
                         ) : directMessages.length === 0 ? (
                             <View style={styles.emptyContainer}>
-                                <Text style={styles.emptyIcon}>👤</Text>
+                                <AppIcon name="profile" size={46} style={styles.emptyIcon} />
                                 <Text style={styles.emptyTitle}>No messages yet</Text>
                                 <Text style={styles.emptyText}>Conversations between you and the person you're exchanging with appear here.</Text>
                                 <Pressable
@@ -381,7 +382,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     },
 
     emptyIcon: {
-        fontSize: 42,
         marginBottom: 15,
     },
 

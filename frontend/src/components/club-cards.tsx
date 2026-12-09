@@ -6,6 +6,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 
+import { AppIcon, IconText, type IconName } from '@/components/app-icon';
 import type { ThemeColors } from '@/constants/theme';
 import { getMemberCount, type Club } from '@/data/mock-data';
 import { formatEventDate, formatEventTimeRange, type ClubEvent } from '@/lib/events';
@@ -20,7 +21,7 @@ export function openEvent(eventId: number) {
   router.push({ pathname: '/event/[id]', params: { id: String(eventId) } });
 }
 
-/** Full-width club row: emoji, name, subtitle, chevron. */
+/** Full-width club row: picture, name, subtitle, chevron. */
 export function ClubRow({ club, subtitle }: { club: Club; subtitle?: string }) {
   const styles = useThemedStyles(createStyles);
   const { isJoined } = useAppState();
@@ -34,9 +35,7 @@ export function ClubRow({ club, subtitle }: { club: Club; subtitle?: string }) {
       accessibilityRole="button"
       accessibilityLabel={`${club.name}, ${line}`}
       accessibilityHint="Opens the club page">
-      <Text style={styles.rowEmoji} importantForAccessibility="no">
-        {club.emoji}
-      </Text>
+      <AppIcon name={club.icon} size={36} />
       <View style={styles.rowText}>
         <Text style={styles.clubName}>{club.name}</Text>
         <Text style={styles.muted}>{line}</Text>
@@ -78,10 +77,10 @@ export function EventCard({ event, showClub = true }: { event: ClubEvent; showCl
         </View>
 
         <View style={styles.eventDetails}>
-          <Text style={styles.detailText}>🕔 {time}</Text>
-          <Text style={styles.detailText}>📍 {event.location}</Text>
+          <IconText icon="clock" textStyle={styles.detailText}>{time}</IconText>
+          <IconText icon="pin" textStyle={styles.detailText}>{event.location}</IconText>
           {/* the server's count, updated right after this user RSVPs or cancels */}
-          <Text style={styles.detailText}>👥 {attendeeCount(event)}</Text>
+          <IconText icon="people" textStyle={styles.detailText}>{attendeeCount(event)}</IconText>
         </View>
       </Pressable>
 
@@ -157,20 +156,19 @@ export function CategoryChip({
 }
 
 export function EmptyState({
-  emoji,
+  icon,
   title,
   message,
 }: {
-  emoji: string;
+  /** picture above the title; leave out for none */
+  icon?: IconName;
   title: string;
   message: string;
 }) {
   const styles = useThemedStyles(createStyles);
   return (
     <View style={styles.empty}>
-      <Text style={styles.emptyEmoji} importantForAccessibility="no">
-        {emoji}
-      </Text>
+      {icon ? <AppIcon name={icon} size={44} style={styles.emptyIcon} /> : null}
       <Text style={styles.emptyTitle}>{title}</Text>
       <Text style={styles.emptyMessage}>{message}</Text>
     </View>
@@ -203,9 +201,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.surface,
-  },
-  rowEmoji: {
-    fontSize: 34,
   },
   rowText: {
     marginLeft: 14,
@@ -294,7 +289,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontWeight: 'bold',
   },
   rsvpTextGoing: {
-    color: colors.textAccent,
+    color: colors.textAccentOnSurface, // the "Going" button is filled with `surface`, so it's a surface everywhere
   },
   chip: {
     backgroundColor: colors.surfaceMuted,
@@ -319,8 +314,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     paddingHorizontal: 32,
     paddingVertical: 40,
   },
-  emptyEmoji: {
-    fontSize: 40,
+  emptyIcon: {
     marginBottom: 12,
   },
   emptyTitle: {

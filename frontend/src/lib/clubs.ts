@@ -3,6 +3,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useState, useEffect } from 'react';
 
 import { ApiError, clubsApi, type ApiClub } from './api';
+import type { IconName } from '@/components/app-icon';
 
 export const CATEGORIES = ['Academic', 'Sports', 'Arts', 'Tech', 'Social'] as const;
 export type Category = (typeof CATEGORIES)[number];
@@ -17,18 +18,18 @@ export type Club = {
   name: string;
   description: string;
   category: Category;
-  emoji: string;
+  icon: IconName; // the club's picture (components/app-icon.tsx), picked from its category
   member_count: number;
   rating: number;
 };
 
-// translates the category into emojis for the frontend
-const CATEGORY_EMOJI: Record<Category, string> = {
-  Academic: '📚',
-  Sports: '🏀',
-  Arts: '🎨',
-  Tech: '💻',
-  Social: '🎉',
+// translates the category into the club's picture for the frontend
+const CATEGORY_ICON: Record<Category, IconName> = {
+  Academic: 'books',
+  Sports: 'basketball',
+  Arts: 'palette',
+  Tech: 'laptop',
+  Social: 'party',
 };
 // converts each database row into Club shape as defined above (see type definition)
 export function toClub(row: ApiClub): Club {
@@ -39,7 +40,7 @@ export function toClub(row: ApiClub): Club {
     name: row.name,
     description: row.description ?? '',
     category,
-    emoji: CATEGORY_EMOJI[category],
+    icon: CATEGORY_ICON[category],
     member_count: row.member_count,
     rating: 0, // no ratings in the database; defaults to 0 for now, add ratings later
   };

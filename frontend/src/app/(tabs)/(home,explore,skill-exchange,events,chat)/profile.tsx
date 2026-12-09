@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { AppIcon, type IconName } from "@/components/app-icon";
 import { AvatarPicker } from '@/components/avatar-picker';
 
 import {
@@ -220,10 +221,10 @@ export default function ProfileScreen() {
         if (href) router.push(href);
     };
 
-    const stats: { icon: string; count: number; label: string; href: Href }[] = [
-        { icon: "👥", count: joinedClubIds.length, label: "Clubs Joined", href: "/my-clubs" },
-        { icon: "📅", count: rsvpEvents.length, label: "Events Going", href: "/events" },
-        { icon: "🧠", count: skillSummary?.post_count ?? 0, label: "Skill Posts", href: "/skill-exchange" },
+    const stats: { icon: IconName; count: number; label: string; href: Href }[] = [
+        { icon: "people", count: joinedClubIds.length, label: "Clubs Joined", href: "/my-clubs" },
+        { icon: "calendar", count: rsvpEvents.length, label: "Events Going", href: "/events" },
+        { icon: "brain", count: skillSummary?.post_count ?? 0, label: "Skill Posts", href: "/skill-exchange" },
     ];
 
     return (
@@ -254,7 +255,7 @@ export default function ProfileScreen() {
                         accessibilityRole="button"
                         accessibilityLabel="Settings"
                     >
-                        <Text style={styles.settingsIcon}>⚙️</Text>
+                        <AppIcon name="gear" size={26} />
                     </Pressable>
                 </View>
 
@@ -294,7 +295,7 @@ export default function ProfileScreen() {
                     )}
 
                     <View style={styles.infoRow} accessible accessibilityLabel={`Email: ${email}`}>
-                        <Text style={styles.infoIcon}>✉️</Text>
+                        <AppIcon name="mail" size={18} style={styles.infoIcon} />
                         <Text style={styles.infoText}>{email}</Text>
                     </View>
 
@@ -303,7 +304,7 @@ export default function ProfileScreen() {
                         accessible
                         accessibilityLabel={`${skillSummary?.kudos ?? 0} Kudos: Skill Exchange requests and offers fulfilled`}
                     >
-                        <Text style={styles.infoIcon}>⭐</Text>
+                        <AppIcon name="star" size={18} style={styles.infoIcon} />
                         <Text style={styles.infoText}>
                             {skillSummary?.kudos ?? 0} Kudos (requests and offers fulfilled)
                         </Text>
@@ -314,7 +315,7 @@ export default function ProfileScreen() {
                         accessible
                         accessibilityLabel="School: New York Institute of Technology"
                     >
-                        <Text style={styles.infoIcon}>🎓</Text>
+                        <AppIcon name="grad-cap" size={18} style={styles.infoIcon} />
                         <Text style={styles.infoText}>New York Institute of Technology</Text>
                     </View>
                 </View>
@@ -331,7 +332,7 @@ export default function ProfileScreen() {
                             accessibilityRole="button"
                             accessibilityLabel={`${stat.count} ${stat.label}`}
                         >
-                            <Text style={styles.statIcon}>{stat.icon}</Text>
+                            <AppIcon name={stat.icon} size={24} />
                             <Text style={styles.statNumber}>{stat.count}</Text>
                             <Text style={styles.statLabel}>{stat.label}</Text>
                         </Pressable>
@@ -351,7 +352,7 @@ export default function ProfileScreen() {
                         return (
                             <ActivityRow
                                 key={club.club_id}
-                                icon={club.emoji}
+                                icon={<AppIcon name={club.icon} size={26} />}
                                 title={club.name}
                                 subtitle={members}
                                 hint="Opens the club page"
@@ -361,7 +362,7 @@ export default function ProfileScreen() {
                     })
                 ) : (
                     <ActivityRow
-                        icon="🔍"
+                        icon={<AppIcon name="search" size={26} />}
                         title="Find clubs to join"
                         subtitle="You haven't joined any clubs yet"
                         onPress={() => router.navigate("/explore")}
@@ -381,7 +382,7 @@ export default function ProfileScreen() {
                         return (
                             <ActivityRow
                                 key={event.event_id}
-                                icon="📅"
+                                icon={<AppIcon name="calendar" size={26} />}
                                 title={event.title}
                                 subtitle={`${event.club_name} · ${when}`}
                                 hint="Opens the event page"
@@ -391,7 +392,7 @@ export default function ProfileScreen() {
                     })
                 ) : (
                     <ActivityRow
-                        icon="📅"
+                        icon={<AppIcon name="calendar" size={26} />}
                         title="Browse events"
                         subtitle="You haven't RSVP'd to any upcoming events"
                         onPress={() => router.navigate("/events")}
@@ -409,7 +410,7 @@ export default function ProfileScreen() {
                     skillSummary.recent.map((post) => (
                         <ActivityRow
                             key={post.post_id}
-                            icon={post.kind === "offer" ? "🧑‍🏫" : "🙋"}
+                            icon={<AppIcon name={post.kind === "offer" ? "teacher" : "raise-hand"} size={26} />}
                             title={post.title}
                             subtitle={`${KIND_LABEL[post.kind]} · ${STATUS_LABEL[post.status]}`}
                             hint="Opens the post"
@@ -418,7 +419,7 @@ export default function ProfileScreen() {
                     ))
                 ) : (
                     <ActivityRow
-                        icon="🧠"
+                        icon={<AppIcon name="brain" size={26} />}
                         title="Share a skill"
                         subtitle="You haven't posted on Skill Exchange yet"
                         onPress={() => router.navigate("/skill-exchange")}
@@ -433,7 +434,7 @@ export default function ProfileScreen() {
                             icon={
                                 <SymbolView
                                     name={{ ios: "shield.lefthalf.filled", android: "shield", web: "shield" }}
-                                    tintColor={colors.textAccent}
+                                    tintColor={colors.textAccentOnSurface}
                                     size={22}
                                 />    
                             }
@@ -737,7 +738,7 @@ export default function ProfileScreen() {
                             accessibilityRole="button"
                             accessibilityLabel="Notifications"
                         >
-                            <Text style={styles.settingsRowIcon}>🔔</Text>
+                            <AppIcon name="bell" size={20} style={styles.settingsRowIcon} />
                             <Text style={styles.settingsRowLabel}>Notifications</Text>
                             <Text style={styles.arrow}>›</Text>
                         </Pressable>
@@ -745,7 +746,7 @@ export default function ProfileScreen() {
                         {/* Theme: light, dark, or follow the device; applies right away and is saved */}
                         <View style={styles.themeSetting}>
                             <View style={styles.themeHeading}>
-                                <Text style={styles.settingsRowIcon}>🎨</Text>
+                                <AppIcon name="palette" size={20} style={styles.settingsRowIcon} />
                                 <Text style={styles.settingsRowLabel}>Theme</Text>
                             </View>
 
@@ -777,7 +778,7 @@ export default function ProfileScreen() {
                             accessibilityState={{ disabled: true }}
                             accessibilityLabel="Favorites, coming soon"
                         >
-                            <Text style={styles.settingsRowIcon}>⭐</Text>
+                            <AppIcon name="star" size={20} style={styles.settingsRowIcon} />
                             <Text style={styles.settingsRowLabel}>Favorites</Text>
                             <Text style={styles.comingSoon}>Coming soon</Text>
                         </View>
@@ -1010,8 +1011,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     },
 
     settingsRowIcon: {
-        fontSize: 20,
-        width: 34,
+        marginRight: 14,
     },
 
     settingsRowLabel: {
@@ -1074,9 +1074,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
         fontWeight: "bold",
     },
 
-    settingsIcon: {
-        fontSize: 25,
-    },
 
     /*Profile */
 
@@ -1184,7 +1181,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     },
 
     infoIcon: {
-        fontSize: 17,
         marginRight: 10,
     },
 
@@ -1230,9 +1226,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
         backgroundColor: colors.surface,
     },
 
-    statIcon: {
-        fontSize: 22,
-    },
 
     statNumber: {
         fontSize: 21,
@@ -1294,6 +1287,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
 
     activityIcon: {
         fontSize: 24,
+        // colors text icons like "Request a club"'s "+" (the other rows pass an <AppIcon> image)
+        color: colors.textAccentOnSurface,
     },
 
     activityInfo: {

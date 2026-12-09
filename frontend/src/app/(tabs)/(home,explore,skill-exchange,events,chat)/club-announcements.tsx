@@ -8,6 +8,7 @@ import {
 } from "react-native";
 
 import { router, useLocalSearchParams } from "expo-router";
+import { AppIcon } from "@/components/app-icon";
 import { ScreenHeader } from "@/components/screen-header";
 import type { ThemeColors } from "@/constants/theme";
 import { useThemedStyles } from "@/state/theme";
@@ -35,7 +36,7 @@ export default function ClubAnnouncementsScreen() {
                 {announcements.length === 0 ? (
 
                     <View style={styles.emptyContainer}>
-                        <Text style={styles.emptyIcon}>📢</Text>
+                        <AppIcon name="megaphone" size={26} style={styles.emptyIcon} />
                         <Text style={styles.emptyTitle}>No annoucements yet</Text>
                         <Text style={styles.emptyText}>Check back later</Text>
                     </View>
@@ -81,7 +82,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     },
 
     emptyIcon: {
-        fontSize: 22,
         marginBottom: 16,
     },
 
