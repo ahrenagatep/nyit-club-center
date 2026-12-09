@@ -1,4 +1,56 @@
 # Changelog
+## 2026-11-28
+### Backend
+#### Anson Chen
+- Added `POST /clubs/:id/messages` (signed in, must be in the club): send a message to the club's group chat.
+  - Body (JSON): `{ "content": "Meeting moved to 5pm!" }`
+  - Returns `201 Created` with the new message: `{ "message_id", "club_id", "sender_id", "content", "sent_at" }`
+  - Errors: `400` (empty content, >2000 characters, or profanity), `401` (no/bad token), `403` (not in this club), `404` (club doesn't exist)
+- Added `GET /clubs/:id/messages` (signed in, must be in the club): read the club's group chat.
+  - Returns `200 OK` with `{ "messages": [ ... ] }`, oldest first/top to bottom
+  - Each message: `message_id`, `club_id`, `sender_id`, `content`, `sent_at`, plus the sender's `username`, `first_name`, `last_name`, `profile_image`
+  - Errors: `403` (not in this club), `404` (the club doesn't exist), `500` (failed to load message)
+- Uses the existing `club_messages` table.
+## 2026-11-12
+### Backend
+#### Anthony Dominguez
+- Events and RSVPs, on the existing `events` and `attendance` tables
+  - Added `GET /events` (public): `{ "events": [ ... ] }`, soonest first
+    - No `from`/`to`: only events that haven't ended. With `from` + `to` (ISO date-times with a time zone, up to 93 days apart): events starting in that range, past ones included (for the calendar)
+    - Optional `club_id`, `limit` (default 100, max 200)
+    - Each event: `event_id`, `club_id`, `club_name`, `title`, `description`, `event_date`, `ends_at`, `location`, `category` (the club's category when the event has none), `attendee_count` (RSVPs that are registered or checked in), `created_at`
+    - Errors: `400` (bad dates, `to` not after `from`, range over 93 days, bad `club_id` or `limit`)
+  - Added `GET /events/:id` (public): `{ "event": { ... } }`, same fields. Errors: `400` (bad id), `404`
+  - Added `POST /clubs/:id/events` (club officer, president, or admin): creates an event
+    - Example Body (JSON): `{ "title": "Build Night", "event_date": "2026-11-20T18:00:00-05:00", "ends_at": "2026-11-20T21:00:00-05:00", "location": "Room 105", "description": "Pizza provided", "category": "Workshop" }` (only `title` and `event_date` are required; `category` is one of Academic, Sports, Arts, Tech, Social, Workshop)
+    - Returns `201 Created` with `{ "event": { ... } }`. Past start dates are allowed (for back-filling)
+    - Errors: `400` (missing/long title, bad dates, `ends_at` not after `event_date`, unknown category, long location/description, inappropriate language), `401`, `403` (not an officer/president of that club), `404` (club doesn't exist)
+  - Added `PUT /clubs/:id/events/:eventId` and `DELETE /clubs/:id/events/:eventId` (same roles): edit any of the fields above, or delete the event (its RSVPs go with it). `404` if the event isn't in that club
+  - Added `POST /events/:id/rsvp` and `DELETE /events/:id/rsvp` (login required, any student, member or not): RSVP or cancel
+    - Both return `200 OK` with `{ "event_id": 7, "going": true, "attendee_count": 12 }`. Repeating either one is safe (same answer, nothing counted twice)
+    - Errors: `400` (bad id), `401`, `404` (event doesn't exist), `409` ("This event has ended")
+  - Added `GET /users/me/events` (login required): the user's upcoming RSVP'd events, same fields, soonest first
+- Database: `sql/016_events_end_category.sql` adds `events.ends_at` and `events.category` (both optional, with checks), an index on `attendance(user_id, status)`, and turns on RLS for `events` and `attendance`. **Not applied to the live database yet.**
+- Added `GET /direct-messages` (signed in): the signed-in user's DM conversations, one per person, newest first.
+  - Returns `200 OK` with `{ "conversations": [{ "user_id", "username", "first_name", "last_name", "profile_image", "last_message", "last_sent_at", "last_from_me" }] }` (empty list if none)
+  - Built on the existing `direct_messages` table (one query, no N+1). `GET /direct-messages/:userId` and `POST /direct-messages` are unchanged.
+  - Errors: `401` (no/bad token), `404` (no profile)
+- Added `GET /users/search?q=` (signed in): other students whose name or username contains `q` (case-insensitive), up to 20, never yourself.
+  - Returns `200 OK` with `{ "users": [{ "user_id", "username", "first_name", "last_name", "major", "school_year", "profile_image" }] }`. Emails are not searched or returned.
+  - `%` and `_` in `q` match literally. Names/usernames that start with `q` are listed first.
+  - Errors: `400` (`q` missing, under 2 or over 50 characters after trimming), `401` (no/bad token), `404` (no profile)
+- No database changes for the DM list or search
+### Frontend
+#### Anthony Dominguez
+- Events and RSVPs use real data now; the mock events are gone from `data/mock-data.ts`
+  - New `lib/events.ts`: `useEvents()`, `useEvent(id)`, the event date helpers (moved from `mock-data.ts`), `isPast()`; new `eventsApi` in `api.ts`
+  - RSVPs load from the server when you sign in and save with the RSVP button (tap again to cancel). The count updates right away, and the button is off while it saves. If saving fails, the button stays as it was and the error is shown
+  - Home, Events (list and calendar), Explore search, the club page's Upcoming Events, the event page, and Profile (Upcoming Events, Events Going) all show real events, with loading, empty, and error states
+  - Events calendar loads each month from the server (in campus time). Past events show there greyed out with an "Ended" label and no RSVP button; days with only past events get a muted circle. The list view still shows upcoming events only
+  - An event that has ended says "This event has ended" instead of the RSVP button
+- Chats tab → Direct Messages lists your real conversations (avatar or initial, name, "You: " preview, time); tap one to open it. Reloads when the tab opens and every 30 seconds while it's open.
+- New "+" button on the Chats header opens **New Message**: filters your previous chats as you type and looks up other students by name or username; tapping either opens the DM. The empty DM list also has a "Start a conversation" button.
+- New shared `ChatAvatar` (profile picture with initial fallback) and `lib/chat.ts` helpers. All new UI uses the theme colors (light, dark, NYIT, Cosmo).
 ## 2026-11-11
 ### Backend
 #### Anson Chen

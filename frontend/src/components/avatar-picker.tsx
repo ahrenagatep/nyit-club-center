@@ -1,0 +1,124 @@
+// tappable profile picture: choose a photo from the library, upload it, and update the logged-in user.
+
+import * as ImagePicker from "expo-image-picker";
+import { useState } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+
+import { ChatAvatar } from "@/components/chat-avatar";
+import type { ThemeColors } from "@/constants/theme";
+import { ApiError, usersApi } from "@/lib/api";
+import { useAuth } from "@/state/auth";
+import { useThemedStyles } from "@/state/theme";
+
+const MAX_BYTES = 2 * 1024 * 1024; // same 2MB limit as the backend
+
+export function AvatarPicker({ size = 72 }: { size?: number }) {
+  const styles = useThemedStyles(createStyles);
+  const { session, user, updateUser } = useAuth();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const name = user?.first_name || user?.username || "Student";
+
+  async function pickAndUpload() {
+    if (!session || busy) return;
+
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ["images"],
+      allowsEditing: true, // lets the user crop to a square
+      aspect: [1, 1],
+      quality: 0.5, // smaller file so it stays under 2MB
+    });
+    if (result.canceled) return;
+
+    setBusy(true);
+    setError("");
+    try {
+      const blob = await (await fetch(result.assets[0].uri)).blob();
+
+      if (blob.type !== "image/jpeg" && blob.type !== "image/png") {
+        setError("Please choose a JPEG or PNG image.");
+        return;
+      }
+      if (blob.size > MAX_BYTES) {
+        setError("That image is over 2MB. Try a smaller one.");
+        return;
+      }
+
+      const { user: updated } = await usersApi.uploadAvatar(
+        session.access_token,
+        blob,
+      );
+      await updateUser(updated);
+    } catch (e) {
+      setError(
+        e instanceof ApiError ? e.message : "Couldn't upload your picture.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remove() {
+    if (!session || busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const { user: updated } = await usersApi.removeAvatar(
+        session.access_token,
+      );
+      await updateUser(updated);
+    } catch (e) {
+      setError(
+        e instanceof ApiError ? e.message : "Couldn't remove your picture.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <View style={styles.wrapper}>
+      <Pressable
+        onPress={pickAndUpload}
+        disabled={busy}
+        style={({ pressed }) => pressed && styles.pressed}
+        accessibilityRole="button"
+        accessibilityLabel="Change profile picture"
+      >
+        {/* key resets ChatAvatar's "broken image" state when the URL changes */}
+        <ChatAvatar
+          key={user?.profile_image ?? "none"}
+          name={name}
+          imageUrl={user?.profile_image}
+          size={size}
+        />
+      </Pressable>
+
+      {busy ? <Text style={styles.hint}>Saving…</Text> : null}
+      {user?.profile_image && !busy ? (
+        <Pressable
+          onPress={remove}
+          accessibilityRole="button"
+          accessibilityLabel="Remove profile picture"
+        >
+          <Text style={styles.link}>Remove photo</Text>
+        </Pressable>
+      ) : null}
+      {error ? (
+        <Text style={styles.error} accessibilityRole="alert">
+          {error}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    wrapper: { alignItems: "center" },
+    pressed: { opacity: 0.7 },
+    hint: { marginTop: 6, fontSize: 13, color: colors.text },
+    link: { marginTop: 6, fontSize: 13, color: colors.textAccent },
+    error: { marginTop: 6, fontSize: 13, color: colors.text },
+  });

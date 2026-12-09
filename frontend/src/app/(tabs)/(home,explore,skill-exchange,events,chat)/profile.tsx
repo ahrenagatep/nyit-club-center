@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { AvatarPicker } from '@/components/avatar-picker';
 
 import {
     View,
@@ -13,16 +14,11 @@ import {
 } from "react-native";
 
 import { router, type Href, useFocusEffect } from "expo-router";
+import { SymbolView } from "expo-symbols"
 
 import { openClub, openEvent } from "@/components/club-cards";
-import {
-    formatEventDate,
-    getClubById,
-    getMemberCount,
-    getUpcomingEvents,
-    type Club,
-} from "@/data/mock-data";
-import { ApiError, PROFILE_LIMITS, SCHOOL_YEARS, skillApi, usersApi, type SchoolYear, type SkillSummary } from "@/lib/api";
+import { formatEventDate } from "@/lib/events";
+import { ApiError, clubRequestsApi, PROFILE_LIMITS, SCHOOL_YEARS, skillApi, usersApi, type SchoolYear, type SkillSummary } from "@/lib/api";
 import type { ThemePreference } from "@/lib/theme-storage";
 import { KIND_LABEL, STATUS_LABEL, openSkillPost } from "@/components/skill-cards";
 import type { ThemeColors } from "@/constants/theme";
@@ -33,6 +29,8 @@ import { useTheme, useThemedStyles } from "@/state/theme";
 
 /** How many clubs/events each section shows before "View All". */
 const PREVIEW_COUNT = 2;
+/** the categories a student can choose for a new club */
+const CLUB_CATEGORIES = ["Academic", "Sports", "Arts", "Tech", "Social"];
 
 /** Choices in Settings → Theme; saved between launches (state/dark-mode.tsx). */
 const THEME_OPTIONS: { value: ThemePreference; label: string }[] = [
@@ -61,7 +59,7 @@ export default function ProfileScreen() {
     const styles = useThemedStyles(createStyles);
     const { colors } = useTheme();
     const { user, session, signOut, updateUser } = useAuth();
-    const { joinedClubIds, rsvpEventIds } = useAppState();
+    const { joinedClubIds, rsvpEvents, myClubs } = useAppState();
     const { preference, setPreference } = useDarkMode();
 
     // user is briefly null while signing out, before the redirect to Login.
@@ -71,16 +69,15 @@ export default function ProfileScreen() {
     const role = user?.role ?? "student";
     const roleLabel = role.charAt(0).toUpperCase() + role.slice(1);
 
+    //only admins can see
+    const isAdmin = role === "admin";
+    //const isAdmin = true; //temp for testing***************
+
     // Most recently joined first
-    const recentClubs = [...joinedClubIds]
-        .reverse()
-        .map(getClubById)
-        .filter((club): club is Club => club !== undefined)
-        .slice(0, PREVIEW_COUNT);
-    // Soonest RSVP'd events that haven't ended
-    const upcomingEvents = getUpcomingEvents()
-        .filter((event) => rsvpEventIds.includes(event.event_id))
-        .slice(0, PREVIEW_COUNT);
+    const recentClubs = myClubs.slice(0, PREVIEW_COUNT);
+
+    // Soonest RSVP'd events that haven't ended (GET /users/me/events, kept in app state)
+    const upcomingEvents = rsvpEvents.slice(0, PREVIEW_COUNT);
 
     const major = user?.major ?? "";
     const schoolYear = user?.school_year ?? "";
@@ -124,6 +121,53 @@ export default function ProfileScreen() {
     const [editBio, setEditBio] = useState(bio);
     const [saving, setSaving] = useState(false);
     const [saveError, setSaveError] = useState("");
+    // request a club pop up form
+    const [requestVisible, setRequestVisible] = useState(false);
+    const [clubName, setClubName]= useState("");
+    const [clubDescription, setClubDescription] = useState("");
+    const [clubCategory, setClubCategory] = useState("");
+    const [requestError, setRequestError] = useState("");
+    const [sendingRequest, setSendingRequest] = useState(false); //true while sending
+    const [requestSent, setRequestSent] = useState("") //successfully sent message
+    // open pop up
+    const openRequestForm = () => {
+        setClubName("");
+        setClubDescription("");
+        setClubCategory("");
+        setRequestError("");
+        setRequestVisible(true);
+    };
+    //send form to admin
+    const sendClubRequest = async () => {
+        if (!session || sendingRequest) return;
+        if (!clubName.trim() || !clubDescription.trim() || !clubCategory) {
+            setRequestError("Fill in all the fields before sending.");
+            return;
+        }
+
+        setSendingRequest(true);
+        setRequestError("");
+        try {
+            await clubRequestsApi.create(session.access_token, {
+                name: clubName.trim(),
+                description: clubDescription.trim(),
+                category: clubCategory,
+            });
+            setRequestVisible(false);
+            setRequestSent(`Request for "${clubName.trim()}" sent! An admin will review it.`);
+        } catch (error) {
+            setRequestError(
+                error instanceof ApiError && error.status === 401
+                    ? "Your session has expired. Sign out an log in again."
+                    : error instanceof Error
+                      ? error.message
+                      : "Couldn't send your request. Please try again.",  
+            );
+        } finally {
+            setSendingRequest(false);
+        }     
+    };
+
     //this opens the edit popup
     const openEditProfile = () => {
         setEditMajor(major);
@@ -178,7 +222,7 @@ export default function ProfileScreen() {
 
     const stats: { icon: string; count: number; label: string; href: Href }[] = [
         { icon: "👥", count: joinedClubIds.length, label: "Clubs Joined", href: "/my-clubs" },
-        { icon: "📅", count: rsvpEventIds.length, label: "Events Going", href: "/events" },
+        { icon: "📅", count: rsvpEvents.length, label: "Events Going", href: "/events" },
         { icon: "🧠", count: skillSummary?.post_count ?? 0, label: "Skill Posts", href: "/skill-exchange" },
     ];
 
@@ -217,10 +261,10 @@ export default function ProfileScreen() {
                 {/* Profile */}
                 <View style={styles.profileCard}>
                     <View style={styles.profileTop}>
-                        <View style={styles.avatar}>
+                        {/* <View style={styles.avatar}>
                             <Text style={styles.avatarIcon} importantForAccessibility="no">👤</Text>
-                        </View>
-
+                        </View> */}
+                        <AvatarPicker size={72}/>
                         <View style={styles.profileInfo}>
                             <Text style={styles.name}>{fullName}</Text>
                             {major ? <Text style={styles.major}>{major}</Text> : null}
@@ -303,7 +347,7 @@ export default function ProfileScreen() {
 
                 {recentClubs.length > 0 ? (
                     recentClubs.map((club) => {
-                        const members = `${getMemberCount(club, true)} members`;
+                        const members = `${club.member_count} members`;
                         return (
                             <ActivityRow
                                 key={club.club_id}
@@ -333,14 +377,13 @@ export default function ProfileScreen() {
 
                 {upcomingEvents.length > 0 ? (
                     upcomingEvents.map((event) => {
-                        const club = getClubById(event.club_id);
                         const when = formatEventDate(event.event_date);
                         return (
                             <ActivityRow
                                 key={event.event_id}
-                                icon={club?.emoji ?? "📅"}
+                                icon="📅"
                                 title={event.title}
-                                subtitle={club ? `${club.name} · ${when}` : when}
+                                subtitle={`${event.club_name} · ${when}`}
                                 hint="Opens the event page"
                                 onPress={() => openEvent(event.event_id)}
                             />
@@ -370,7 +413,7 @@ export default function ProfileScreen() {
                             title={post.title}
                             subtitle={`${KIND_LABEL[post.kind]} · ${STATUS_LABEL[post.status]}`}
                             hint="Opens the post"
-                            onPress={() => openSkillPost(post.post_id, "profile")}
+                            onPress={() => openSkillPost(post.post_id)}
                         />
                     ))
                 ) : (
@@ -382,6 +425,38 @@ export default function ProfileScreen() {
                     />
                 )}
 
+                {/*Admin page for ADMINS only */}
+                {isAdmin && (
+                    <>
+                        <Text style={styles.sectionTitle} accessibilityRole="header">Admin</Text>
+                        <ActivityRow
+                            icon={
+                                <SymbolView
+                                    name={{ ios: "shield.lefthalf.filled", android: "shield", web: "shield" }}
+                                    tintColor={colors.textAccent}
+                                    size={22}
+                                />    
+                            }
+                            title="Admin page"
+                            subtitle="Review club requests"
+                            onPress={() => router.push("/admin")}
+                        />    
+                    </>
+                )}
+
+                {/*Start a club */}
+                <Text style={styles.sectionTitle} accessibilityRole="header">Start a Club</Text>
+                <ActivityRow
+                    icon="+"
+                    title="Request a club"
+                    subtitle="Send a new club to an admin for approval"
+                    onPress={openRequestForm}
+                /> 
+                {requestSent ? (
+                    <Text style={styles.requestSent} accessibilityLiveRegion="polite">{requestSent}</Text>
+                ) : null}
+
+        
                 <Pressable
                     onPress={signOut}
                     style={({ pressed }) => [styles.signOut, pressed && styles.pressed]}
@@ -538,6 +613,100 @@ export default function ProfileScreen() {
                 </KeyboardAvoidingView>
             </Modal>
 
+            {/* popup for making a club*/}
+            <Modal
+                visible={requestVisible}
+                transparent={true}
+                animationType="slide"
+                onRequestClose={() => setRequestVisible(false)}
+            >
+                <KeyboardAvoidingView
+                    style={styles.modalBackground}
+                    behavior={Platform.OS === "ios" ? "padding" : "height"}
+                >
+                    <View style={styles.editModal} accessibilityViewIsModal>
+                        <ScrollView
+                            showsVerticalScrollIndicator={false}
+                            keyboardShouldPersistTaps="handled"
+                            contentContainerStyle={styles.editModalContent}
+                        >
+                            {/* Title/header */}
+                            <View style={styles.editHeader}>
+                                <Text style={styles.editTitle} accessibilityRole="header">Request a Club</Text>
+                                <Pressable
+                                    onPress={() => setRequestVisible(false)}
+                                    style={styles.closeButtonArea}
+                                    hitSlop={8}
+                                    accessibilityRole="button"
+                                    accessibilityLabel="close without sending"
+                                >
+                                    <Text style={styles.closeButton}>✕</Text>
+                                </Pressable>    
+                            </View>
+
+                            {/* Club Name */}
+                            <Text style={styles.formLabel}>Club Name</Text>
+                            <TextInput
+                                style={styles.majorInput}
+                                placeholder="e.g. Chess Club"
+                                placeholderTextColor={colors.placeholderOnSurface}
+                                value={clubName}
+                                onChangeText={setClubName}
+                                maxLength={100}
+                                accessibilityLabel="Club Name"
+                            />
+
+                            {/* Category buttons */}
+                            <Text style={styles.formLabel}>Category</Text>
+                            <View style={styles.optionRow}>
+                                {CLUB_CATEGORIES.map((item) => (
+                                    <Pressable
+                                        key={item}
+                                        style={[styles.optionButton, clubCategory === item && styles.selectedOption]}
+                                        onPress={() => setClubCategory(item)}
+                                        accessibilityRole="button"
+                                        accessibilityLabel={'Category: ${item}'}
+                                        accessibilityState={{ selected: clubCategory === item }}
+                                    >
+                                        <Text style={[styles.optionText, clubCategory === item && styles.selectedOptionText]}>{item}</Text>
+                                    </Pressable>    
+                                ))}
+                            </View>
+
+                            {/* Club Description */}
+                            <Text style={styles.formLabel}>Description</Text>
+                            <TextInput
+                                style={styles.bioInput}
+                                multiline={true}
+                                placeholder="Describe the club and its purpose"
+                                placeholderTextColor={colors.placeholderOnSurface}
+                                value={clubDescription}
+                                onChangeText={setClubDescription}
+                                accessibilityLabel="Club Description"
+                            />
+
+                            {/* Error text */}
+                            {requestError ? (
+                                <Text style={styles.saveError} accessibilityRole="alert">{requestError}</Text>
+                            ) : null}
+
+                            {/*Send*/}                      
+                            <Pressable
+                                style={({ pressed }) => [styles.saveButton,(pressed || sendingRequest) && styles.pressed,]}
+                                onPress={sendClubRequest}
+                                disabled={sendingRequest}
+                                accessibilityRole="button"
+                                accessibilityState={{ disabled: sendingRequest, busy: sendingRequest }}
+                            >
+                                <Text style={styles.saveButtonText}>{sendingRequest ? "Sending…" : "Send Request"}</Text>
+                            </Pressable>        
+                        </ScrollView>    
+                    </View>
+                </KeyboardAvoidingView>    
+            </Modal>    
+
+
+            
             {/* Settings sheet (⚙️) - same look as the edit popup */}
             <Modal
                 visible={settingsVisible}
@@ -656,7 +825,7 @@ function ActivityRow({
     hint,
     onPress,
 }: {
-    icon: string;
+    icon: React.ReactNode; //we can use emoji or a symbol with <SymbolView>
     title: string;
     subtitle: string;
     hint?: string;
@@ -672,7 +841,7 @@ function ActivityRow({
             accessibilityHint={hint}
         >
             <View style={styles.activityIconBox}>
-                <Text style={styles.activityIcon}>{icon}</Text>
+                {typeof icon === "string" ? <Text style={styles.activityIcon}>{icon}</Text> : icon}
             </View>
 
             <View style={styles.activityInfo}>
@@ -1167,4 +1336,12 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
         fontWeight: "bold",
     },
 
+    requestSent: {
+        marginHorizontal: 18,
+        marginTop: 4,
+        fontSize: 14,
+        color: colors.textAccent,
+    },
+
 });
+

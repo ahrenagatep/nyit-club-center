@@ -1,7 +1,7 @@
 // /clubs browsing is public, managing clubs requires auth + role
 
 const express = require('express');
-const { listClubs, getClub, createClub, updateClub, deleteClub, joinClub, leaveClub, transferOwnership, createAnnouncement, listAnnouncements, updateAnnouncement, deleteAnnouncement } = require('../controllers/clubsController');
+const { listClubs, getClub, createClub, updateClub, deleteClub, joinClub, leaveClub, transferOwnership, createAnnouncement, listAnnouncements, updateAnnouncement, deleteAnnouncement, sendClubMessage, listClubMessages } = require('../controllers/clubsController');
 const { requireAuth } = require('../middleware/auth');
 const { requireRole } = require('../middleware/requireRole');
 const { requireProfile } = require('../middleware/requireProfile');
@@ -22,6 +22,10 @@ router.get('/:id/announcements', listAnnouncements);  // returns array of the cl
 router.post('/:id/announcements', requireAuth, requireProfile, requireRole('officer', 'president', 'admin'), createAnnouncement); // 201 + new announcement
 router.put('/:id/announcements/:announcementId', requireAuth, requireProfile, requireRole('officer', 'president', 'admin'), updateAnnouncement); // 200 + updated announcement
 router.delete('/:id/announcements/:announcementId', requireAuth, requireProfile, requireRole('officer', 'president', 'admin'), deleteAnnouncement); // 200 { message, announcement_id }
+
+// club group chat: only people in the club (any role) or an admin can read / send
+router.get('/:id/messages', requireAuth, requireProfile, requireRole('member', 'officer', 'president', 'admin'), listClubMessages); // { messages } oldest first
+router.post('/:id/messages', requireAuth, requireProfile, requireRole('member', 'officer', 'president', 'admin'), sendClubMessage); // body: { content } -> 201 + new message
 
 // only admin / officers / president can update a club
 router.put('/:id', requireAuth, requireRole('officer', 'president', 'admin'), updateClub); // updates existing club + returns updated object or 404 (not found)

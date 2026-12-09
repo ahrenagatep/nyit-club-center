@@ -136,10 +136,12 @@ type RequestOptions = {
   /** Supabase access token for protected routes. */
   token?: string;
   timeoutMs?: number;
+  rawBody?: Blob; // image/file sent as-is , not json
+  contentType?: string; // required when rawBody is used
 };
 
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { method = 'GET', body, token, timeoutMs = REQUEST_TIMEOUT_MS } = options;
+  const { method = 'GET', body, token, timeoutMs = REQUEST_TIMEOUT_MS, rawBody, contentType } = options;
   const controller = new AbortController();
   let timedOut = false;
   const timeout = setTimeout(() => {
@@ -153,11 +155,13 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
       method,
       headers: {
         Accept: 'application/json',
-        ...(body !== undefined && { 'Content-Type': 'application/json' }),
+        ...(rawBody
+          ? contentType && { 'Content-Type': contentType }
+          : body !== undefined && { 'Content-Type': 'application/json' }),
         ...(token && { Authorization: `Bearer ${token}` }),
         ...(isDevTunnel && { 'X-Tunnel-Skip-AntiPhishing-Page': 'true' }),
       },
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: rawBody ?? (body !== undefined ? JSON.stringify(body) : undefined),
       signal: controller.signal,
     });
   } catch {
@@ -206,6 +210,8 @@ export type AuthUser = {
   major?: string | null;
   school_year?: SchoolYear | null;
   bio?: string | null;
+  // picture URL (Supabase Storage, PR #53). the API already sends it; the type just didn't list it. null = no picture
+  profile_image?: string | null;
 };
 
 /** Allowed school_year values (sql/011, PATCH /users/me). */
@@ -291,7 +297,53 @@ export const usersApi = {
       body: update,
       token,
     }),
+
+  /** Other students whose name or username contains `q` (2–50 chars), up to 20, never yourself. */
+  search: (token: string, q: string) =>
+    apiRequest<{ users: UserSearchResult[] }>(`/users/search?q=${encodeURIComponent(q)}`, { token }),
+
+  /** another student's public profile , including the clubs they are a member of */
+  get: (token: string, userId: number) =>
+    apiRequest<UserProfile>(`/users/${userId}`, { token }),
+  
+  uploadAvatar: (token: string, image: Blob) =>
+    apiRequest<{ message: string; user: AuthUser }>('/users/me/avatar', {
+      method: 'PUT',
+      token,
+      rawBody: image,
+      contentType: image.type,
+      timeoutMs: 30000, // uploads are slower than normal calls
+    }),
+
+  removeAvatar: (token: string) =>
+    apiRequest<{ message: string; user: AuthUser }>('/users/me/avatar', { method: 'DELETE', token }),
 };
+
+/** A student found by GET /users/search (public fields only; no email). */
+export type UserSearchResult = {
+  user_id: number;
+  username: string;
+  first_name: string;
+  last_name: string;
+  major: string | null;
+  school_year: SchoolYear | null;
+  profile_image: string | null;
+};
+
+/** Another student's public profile, from GET /users/:id. */
+export type UserProfile = {
+  user: UserSearchResult & { bio: string | null };
+  clubs: {
+    club_id: number;
+    name: string;
+    category: string | null;
+    member_count: number;
+    role: 'member' | 'officer' | 'president';
+  }[]; // array of clubs the user is a member of
+};
+
+/** Same limits the backend checks in GET /users/search. */
+export const USER_SEARCH_LENGTH = { min: 2, max: 50 } as const;
 
 // ---------- Clubs (/clubs) ----------
 
@@ -318,9 +370,90 @@ export const clubsApi = {
     apiRequest<unknown>(`/clubs/${id}/join`, { method: 'DELETE', token }),
 };
 
+//------Club Requests--------
+// a student asks the admin for a new club; an admin approves or rejects it
+
+export type ClubRequestInput = { name: string; description: string; category: string };
+
+// One club request, plus who asked. 
+export type ApiClubRequest = {
+  club_id: number;
+  name: string;
+  description: string;
+  category: string | null;
+  status: 'pending' | 'approved' | 'rejected';
+  rejection_reason: string | null;
+  created_at: string;
+  requester_first_name: string | null;
+  requester_last_name: string | null;
+  requester_username: string | null;
+  requester_email: string | null;
+};
+
+export const clubRequestsApi = {
+  //sends the club to an admin for approval
+  create: (token: string, body: ClubRequestInput) =>
+    apiRequest<{ club_id: number; name: string; status?: string }>('/clubs', {
+      method: 'POST',
+      token,
+      body,
+    }),
+
+  // ----- admin only (the backend checks the role too) -----
+  //The requests waiting for review, oldest first. 
+  pending: (token: string) => apiRequest<ApiClubRequest[]>('/clubs/requests', { token }),
+  // The club goes live and the student becomes president. 
+  approve: (id: number, token: string) =>
+    apiRequest<unknown>(`/clubs/${id}/approve`, { method: 'POST', token }),
+  // The student sees the reason and can try again. 
+  reject: (id: number, token: string, reason: string) =>
+    apiRequest<unknown>(`/clubs/${id}/reject`, { method: 'POST', token, body: { reason } }),
+};
+
 export const membershipsApi = {
   // the logged in user's clubs, each w/ their role
   mine: (token: string) => apiRequest<ApiMembership[]>('/users/me/memberships', { token })
+};
+
+// ---------- Events (/events) ----------
+
+/** Row from GET /events, /events/:id, /users/me/events. `category` falls back to the club's. */
+export type ApiEvent = {
+  event_id: number;
+  club_id: number;
+  club_name: string;
+  title: string;
+  description: string | null;
+  event_date: string;
+  ends_at: string | null;
+  location: string | null;
+  category: string | null;
+  attendee_count: number;
+  created_at: string;
+};
+
+/** No from/to: upcoming only. from + to (ISO, ≤ 93 days apart): that range, past events included. */
+export type EventQuery = { from?: string; to?: string; club_id?: number; limit?: number };
+
+export type RsvpResult = { event_id: number; going: boolean; attendee_count: number };
+
+export const eventsApi = {
+  list: (query: EventQuery = {}) => {
+    // only the params that are set, URL-encoded (ISO dates contain ":" and "+")
+    const params = Object.entries(query)
+      .filter(([, value]) => value !== undefined)
+      .map(([key, value]) => `${key}=${encodeURIComponent(String(value))}`)
+      .join('&');
+    return apiRequest<{ events: ApiEvent[] }>(`/events${params ? `?${params}` : ''}`);
+  },
+  get: (id: number) => apiRequest<{ event: ApiEvent }>(`/events/${id}`),
+  /** RSVP / cancel; both are safe to repeat and return the new count. 409 once the event has ended. */
+  rsvp: (id: number, token: string) =>
+    apiRequest<RsvpResult>(`/events/${id}/rsvp`, { method: 'POST', token }),
+  cancelRsvp: (id: number, token: string) =>
+    apiRequest<RsvpResult>(`/events/${id}/rsvp`, { method: 'DELETE', token }),
+  /** The signed-in user's upcoming RSVP'd events. */
+  mine: (token: string) => apiRequest<{ events: ApiEvent[] }>('/users/me/events', { token }),
 };
 
 // ---------- Skill Exchange (/skill-exchange) ----------
@@ -687,4 +820,19 @@ export const directMessagesApi = {
   // GET is the default. response = { messages: [...] }, an object wrapping the array.
   conversation: (token: string, userId: number) =>
     apiRequest<{ messages: DirectMessage[] }>(`/direct-messages/${userId}`, { token }),
+
+  // everyone I've messaged (either direction) w/ the newest msg between us, newest first.
+  list: (token: string) => apiRequest<{ conversations: DmConversation[] }>('/direct-messages', { token }),
+};
+
+// one row of the Chats list: the other person + the latest msg between us.
+export type DmConversation = {
+  user_id: number;
+  username: string;
+  first_name: string;
+  last_name: string;
+  profile_image: string | null;
+  last_message: string;
+  last_sent_at: string;
+  last_from_me: boolean;
 };
