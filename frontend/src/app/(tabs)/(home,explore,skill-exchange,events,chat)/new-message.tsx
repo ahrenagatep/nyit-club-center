@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 
+import { AppIcon } from '@/components/app-icon';
 import { ChatAvatar } from '@/components/chat-avatar';
 import { ScreenHeader } from '@/components/screen-header';
 import type { ThemeColors } from '@/constants/theme';
@@ -115,9 +116,7 @@ export default function NewMessageScreen() {
 
       <View style={styles.searchCard}>
         <View style={styles.searchBar}>
-          <Text style={styles.searchIcon} importantForAccessibility="no">
-            🔍
-          </Text>
+          <AppIcon name="search" size={19} style={styles.searchIcon} />
           <TextInput
             style={styles.searchInput}
             placeholder="Name or username"
@@ -264,7 +263,6 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: 'center',
     },
     searchIcon: {
-      fontSize: 19,
       marginRight: 10,
     },
     searchInput: {

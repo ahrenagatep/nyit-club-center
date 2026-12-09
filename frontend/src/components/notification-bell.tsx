@@ -2,12 +2,13 @@ import { useCallback } from 'react';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 
+import { AppIcon } from '@/components/app-icon';
 import type { ThemeColors } from '@/constants/theme';
 import { useNotifications } from '@/state/notifications';
 import { useThemedStyles } from '@/state/theme';
 
 /**
- * 🔔 button for the blue headers: opens Notifications and shows the unread count.
+ * Bell button for the blue headers: opens Notifications and shows the unread count.
  * Each screen passes its own button/icon styles so the header layouts stay as they were.
  */
 export function NotificationBell({
@@ -38,7 +39,8 @@ export function NotificationBell({
       accessibilityRole="button"
       accessibilityLabel={unreadCount ? `Notifications, ${unreadCount} unread` : 'Notifications'}>
       <View>
-        <Text style={iconStyle}>🔔</Text>
+        {/* the bell image is drawn at the size the screen's iconStyle gives (its fontSize) */}
+        <AppIcon name="bell" size={StyleSheet.flatten(iconStyle)?.fontSize ?? 24} />
         {unreadCount > 0 && (
           <View style={styles.badge} importantForAccessibility="no-hide-descendants">
             <Text style={styles.badgeText}>{badge}</Text>

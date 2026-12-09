@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 
+import { IconText } from '@/components/app-icon';
 import type { ThemeColorName, ThemeColors } from '@/constants/theme';
 import type { EngagementStatus, SkillAuthor, SkillKind, SkillPost, SkillStatus } from '@/lib/api';
 import { formatPostDate, formatSlot, timeAgo } from '@/lib/skill-dates';
@@ -96,7 +97,7 @@ export function KudosBadge({ count }: { count: number }) {
   const styles = useThemedStyles(createStyles);
   return (
     <View style={styles.kudos} accessibilityLabel={`${kudosLabel(count)}: requests and offers fulfilled`}>
-      <Text style={styles.kudosText}>⭐ {count}</Text>
+      <IconText icon="star" size={13} gap={3} textStyle={styles.kudosText}>{count}</IconText>
     </View>
   );
 }
@@ -187,15 +188,15 @@ export function SkillPostCard({
         <TagChips tags={post.tags} />
 
         <View style={styles.facts} importantForAccessibility="no-hide-descendants">
-          <Text style={styles.fact}>📍 {place}</Text>
+          <IconText icon="pin" size={15} gap={5} textStyle={styles.fact}>{place}</IconText>
           {slots.length ? (
             slots.slice(0, CARD_DATES).map((slot) => (
-              <Text key={`${slot.starts_at}-${slot.ends_at}`} style={styles.fact}>
-                🗓 {formatSlot(slot)}
-              </Text>
+              <IconText key={`${slot.starts_at}-${slot.ends_at}`} icon="calendar" size={15} gap={5} textStyle={styles.fact}>
+                {formatSlot(slot)}
+              </IconText>
             ))
           ) : (
-            <Text style={styles.fact}>🗓 No upcoming dates</Text>
+            <IconText icon="calendar" size={15} gap={5} textStyle={styles.fact}>No upcoming dates</IconText>
           )}
           {moreDates > 0 && slots.length > 0 && (
             <Text style={styles.factMore}>+ {moreDates} more {moreDates === 1 ? 'date' : 'dates'}</Text>
@@ -237,9 +238,9 @@ export function SkillPostCard({
           <View style={styles.textButton} />
         )}
 
-        <Text style={styles.meta} accessibilityLabel={`${post.comment_count} comments`}>
-          💬 {post.comment_count}
-        </Text>
+        <IconText icon="chat" size={15} gap={4} style={styles.metaRow} textStyle={styles.meta} accessibilityLabel={`${post.comment_count} comments`}>
+          {post.comment_count}
+        </IconText>
 
         <Pressable
           onPress={() => openSkillPost(post.post_id)}
@@ -425,10 +426,12 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     height: 6,
     backgroundColor: colors.surface,
   },
+  metaRow: {
+    marginTop: 8,
+  },
   meta: {
     fontSize: 13,
     color: colors.textMutedOnSurface,
-    marginTop: 8,
   },
   cardBottom: {
     flexDirection: 'row',

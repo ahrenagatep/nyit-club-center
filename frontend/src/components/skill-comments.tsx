@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { IconText } from '@/components/app-icon';
 import { KudosBadge, authorName, initials } from '@/components/skill-cards';
 import type { ThemeColors } from '@/constants/theme';
 import { ApiError, COMMENT_MAX_LENGTH, skillCommentsApi, type SkillComment, type SkillPost } from '@/lib/api';
@@ -107,7 +108,7 @@ function CommentItem({
               style={({ pressed }) => [styles.action, pressed && styles.pressed]}
               accessibilityRole="button"
               accessibilityLabel={`Reply to ${name}`}>
-              <Text style={styles.actionText}>↩ Reply</Text>
+              <IconText icon="reply" size={15} gap={5} textStyle={styles.actionText}>Reply</IconText>
             </Pressable>
           )}
           {canDelete && (

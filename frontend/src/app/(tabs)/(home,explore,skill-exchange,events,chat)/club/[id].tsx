@@ -1,6 +1,7 @@
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 
+import { AppIcon } from '@/components/app-icon';
 import { EmptyState, EventCard, createCardStyles } from '@/components/club-cards';
 import { ScreenHeader } from '@/components/screen-header';
 import type { ThemeColors } from '@/constants/theme';
@@ -32,7 +33,6 @@ export default function ClubScreen() {
       <View style={styles.container}>
         <ScreenHeader title="Club not found" />
         <EmptyState
-          emoji="🤔"
           title="We couldn't find that club"
           message="It may have been removed. Go back and try another one."
         />
@@ -51,9 +51,7 @@ export default function ClubScreen() {
       <ScreenHeader title={club.name} subtitle={`${club.category} · ${memberCount} members`} />
 
       <View style={styles.hero}>
-        <Text style={styles.heroEmoji} importantForAccessibility="no">
-          {club.emoji}
-        </Text>
+        <AppIcon name={club.icon} size={68} />
         <View style={styles.tag}>
           <Text style={styles.tagText}>{club.category}</Text>
         </View>
@@ -85,10 +83,10 @@ export default function ClubScreen() {
       {clubEvents.loading ? (
         <Text style={styles.body}>Loading events…</Text>
       ) : clubEvents.error ? (
-        <EmptyState emoji="⚠️" title="Couldn't load events" message={clubEvents.error} />
+        <EmptyState icon="warning" title="Couldn't load events" message={clubEvents.error} />
       ) : clubEvents.events.length === 0 ? (
         <EmptyState
-          emoji="📅"
+          icon="calendar"
           title="No upcoming events"
           message="Check back later for new events from this club."
         />
@@ -140,9 +138,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   hero: {
     alignItems: 'center',
     marginTop: 24,
-  },
-  heroEmoji: {
-    fontSize: 64,
   },
   tag: {
     marginTop: 12,

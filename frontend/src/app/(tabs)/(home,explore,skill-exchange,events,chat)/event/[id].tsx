@@ -1,6 +1,7 @@
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 
+import { AppIcon, type IconName } from '@/components/app-icon';
 import { ClubRow, EmptyState, RsvpButton, createCardStyles } from '@/components/club-cards';
 import { ScreenHeader } from '@/components/screen-header';
 import type { ThemeColors } from '@/constants/theme';
@@ -30,7 +31,7 @@ export default function EventScreen() {
     return (
       <View style={styles.container}>
         <ScreenHeader title="Event" />
-        <EmptyState emoji="⚠️" title="Couldn't load this event" message={error} />
+        <EmptyState icon="warning" title="Couldn't load this event" message={error} />
       </View>
     );
   }
@@ -40,7 +41,6 @@ export default function EventScreen() {
       <View style={styles.container}>
         <ScreenHeader title="Event not found" />
         <EmptyState
-          emoji="🤔"
           title="We couldn't find that event"
           message="It may have been cancelled. Go back and try another one."
         />
@@ -51,11 +51,11 @@ export default function EventScreen() {
   const going = hasRsvp(event.event_id);
   const ended = isPast(event); // the API refuses RSVPs once an event ends (409), so hide the button
 
-  const details = [
-    { icon: '📅', label: 'Date', value: formatEventDateLong(event.event_date) },
-    { icon: '🕔', label: 'Time', value: formatEventTimeRange(event) },
-    { icon: '📍', label: 'Location', value: event.location },
-    { icon: '👥', label: 'Going', value: `${attendeeCount(event)} students` }, // includes this user's latest RSVP
+  const details: { icon: IconName; label: string; value: string | null }[] = [
+    { icon: 'calendar', label: 'Date', value: formatEventDateLong(event.event_date) },
+    { icon: 'clock', label: 'Time', value: formatEventTimeRange(event) },
+    { icon: 'pin', label: 'Location', value: event.location },
+    { icon: 'people', label: 'Going', value: `${attendeeCount(event)} students` }, // includes this user's latest RSVP
   ];
 
   return (
@@ -72,9 +72,7 @@ export default function EventScreen() {
             style={styles.detailRow}
             accessible
             accessibilityLabel={`${item.label}: ${item.value}`}>
-            <Text style={styles.detailIcon} importantForAccessibility="no">
-              {item.icon}
-            </Text>
+            <AppIcon name={item.icon} size={24} style={styles.detailIcon} />
             <View>
               <Text style={styles.detailLabel}>{item.label}</Text>
               <Text style={styles.detailValue}>{item.value}</Text>
@@ -146,8 +144,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     paddingVertical: 10,
   },
   detailIcon: {
-    fontSize: 22,
-    width: 36,
+    marginRight: 12,
   },
   detailLabel: {
     fontSize: 13,

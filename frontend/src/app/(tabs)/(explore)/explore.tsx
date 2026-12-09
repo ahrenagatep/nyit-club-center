@@ -9,6 +9,7 @@ import {
   Platform,
 } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
+import { AppIcon, IconText } from "@/components/app-icon";
 import { HeaderActions } from "@/components/header-actions";
 
 import { EmptyState, EventCard, openClub } from "@/components/club-cards";
@@ -150,9 +151,7 @@ const { clubs, loading, error } = useClubs();
       {/* Search */}
       <View style={styles.searchCard}>
         <View style={styles.searchBar}>
-          <Text style={styles.searchIcon} importantForAccessibility="no">
-            🔍
-          </Text>
+          <AppIcon name="search" size={21} style={styles.searchIcon} />
 
           <TextInput
             style={styles.searchInput}
@@ -284,7 +283,7 @@ const { clubs, loading, error } = useClubs();
                     accessibilityLabel={`${club.name}, ${members} members, ${club.category}`}
                     accessibilityHint="Opens the club page"
                   >
-                    <Text style={styles.clubEmoji}>{club.emoji}</Text>
+                    <AppIcon name={club.icon} size={38} style={styles.clubIcon} />
                     <Text style={styles.smallClubName}>{club.name}</Text>
                     <Text style={styles.clubMembers}>{members} members</Text>
 
@@ -333,14 +332,14 @@ const { clubs, loading, error } = useClubs();
                   accessibilityLabel={`${club.name}, rated ${club.rating}, ${members} members`}
                   accessibilityHint="Opens the club page"
                 >
-                  <Text style={styles.clubEmoji}>{club.emoji}</Text>
+                  <AppIcon name={club.icon} size={38} style={styles.clubIcon} />
                   <Text style={styles.trendingName}>{club.name}</Text>
                   <Text style={styles.clubDescription} numberOfLines={3}>
                     {club.description}
                   </Text>
-                  <Text style={styles.trendingInfo}>
-                    ⭐ {club.rating.toFixed(1)}  •  {members} members
-                  </Text>
+                  <IconText icon="star" size={15} style={styles.trendingInfoRow} textStyle={styles.trendingInfo}>
+                    {club.rating.toFixed(1)}  •  {members} members
+                  </IconText>
                 </Pressable>
               );
             })}
@@ -374,7 +373,7 @@ const { clubs, loading, error } = useClubs();
         <Text style={styles.emptyRowText} accessibilityRole="alert">{error}</Text>
       ) : discoverClubs.length === 0 ? (
         <EmptyState
-          emoji="🔍"
+          icon="search"
           title="No clubs found"
           message="Try a different search or pick another category."
         />
@@ -391,7 +390,7 @@ const { clubs, loading, error } = useClubs();
                 accessibilityLabel={`${club.name}. ${club.description} ${members} members, rated ${club.rating}, ${club.category}`} // club rating will be 0 because backend has no club ratings... as of now
               >
                 <View style={styles.largeEmojiBox}>
-                  <Text style={styles.largeEmoji}>{club.emoji}</Text>
+                  <AppIcon name={club.icon} size={36} />
                 </View>
 
                 <View style={styles.clubInformation}>
@@ -399,10 +398,10 @@ const { clubs, loading, error } = useClubs();
                   <Text style={styles.clubDescription}>{club.description}</Text>
 
                   <View style={styles.clubStats}>
-                    <Text style={styles.statText}>👥 {members} members</Text>
-                    <Text style={styles.statText}>
-                      ⭐ {club.rating.toFixed(1)}
-                    </Text>
+                    <IconText icon="people" size={15} gap={5} textStyle={styles.statText}>{members} members</IconText>
+                    <IconText icon="star" size={15} gap={5} textStyle={styles.statText}>
+                      {club.rating.toFixed(1)}
+                    </IconText>
                   </View>
 
                   <View style={styles.tag}>
@@ -536,7 +535,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
 
   searchIcon: {
-    fontSize: 21,
     marginRight: 10,
   },
 
@@ -647,8 +645,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderRadius: 18,
   },
 
-  clubEmoji: {
-    fontSize: 37,
+  clubIcon: {
     marginBottom: 15,
   },
 
@@ -702,8 +699,10 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     color: colors.textMutedOnSurface,
   },
 
-  trendingInfo: {
+  trendingInfoRow: {
     marginTop: 15,
+  },
+  trendingInfo: {
     fontSize: 14,
     color: colors.textMutedOnSurface,
   },
@@ -731,10 +730,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     marginRight: 14,
-  },
-
-  largeEmoji: {
-    fontSize: 33,
   },
 
   clubInformation: {

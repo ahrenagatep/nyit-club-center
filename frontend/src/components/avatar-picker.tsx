@@ -118,7 +118,8 @@ const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     wrapper: { alignItems: "center" },
     pressed: { opacity: 0.7 },
-    hint: { marginTop: 6, fontSize: 13, color: colors.text },
-    link: { marginTop: 6, fontSize: 13, color: colors.textAccent },
-    error: { marginTop: 6, fontSize: 13, color: colors.text },
+    // the picker sits inside Profile's card (`surface`), so its text uses the *OnSurface jobs
+    hint: { marginTop: 6, fontSize: 13, color: colors.textOnSurface },
+    link: { marginTop: 6, fontSize: 13, color: colors.textAccentOnSurface },
+    error: { marginTop: 6, fontSize: 13, color: colors.textOnSurface },
   });

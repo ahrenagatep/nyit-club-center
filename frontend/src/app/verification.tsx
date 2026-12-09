@@ -9,6 +9,7 @@ import {
 
 import { router, useLocalSearchParams } from "expo-router";
 
+import { AppIcon } from "@/components/app-icon";
 import type { ThemeColors } from "@/constants/theme";
 import { ApiError, authApi } from "@/lib/api";
 import { useThemedStyles } from "@/state/theme";
@@ -66,7 +67,7 @@ export default function VerificationScreen() {
 
             {/*Popup*/}
             <View style={styles.popupCard}>
-                <Text style={styles.icon} importantForAccessibility="no">✉️</Text>
+                <AppIcon name="mail" size={54} style={styles.icon} />
                 <Text style={styles.title} accessibilityRole="header">
                     Please check your email
                 </Text>
@@ -154,7 +155,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     },
 
     icon: {
-        fontSize: 50,
         marginBottom: 20,
     },
 

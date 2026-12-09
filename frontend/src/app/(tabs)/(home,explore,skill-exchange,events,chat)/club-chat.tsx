@@ -5,6 +5,7 @@
 
 import { StyleSheet, Text, View } from 'react-native';
 
+import { AppIcon } from '@/components/app-icon';
 import { ScreenHeader } from '@/components/screen-header';
 import type { ThemeColors } from '@/constants/theme';
 import { useThemedStyles } from '@/state/theme';
@@ -16,9 +17,7 @@ export default function ClubChatScreen() {
     <View style={styles.container}>
       <ScreenHeader title="Club Chat" />
       <View style={styles.center}>
-        <Text style={styles.icon} importantForAccessibility="no">
-          💬
-        </Text>
+        <AppIcon name="chat" size={46} style={styles.icon} />
         <Text style={styles.title}>Club chats are coming soon</Text>
         <Text style={styles.text}>For now you can message people one-on-one from Direct Messages.</Text>
       </View>
@@ -39,7 +38,6 @@ const createStyles = (colors: ThemeColors) =>
       paddingHorizontal: 30,
     },
     icon: {
-      fontSize: 42,
       marginBottom: 15,
     },
     title: {

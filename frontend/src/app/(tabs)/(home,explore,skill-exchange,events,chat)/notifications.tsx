@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 
+import { AppIcon, type IconName } from '@/components/app-icon';
 import { EmptyState } from '@/components/club-cards';
 import { openSkillEngagement } from '@/components/skill-cards';
 import { ScreenHeader } from '@/components/screen-header';
@@ -14,18 +15,18 @@ import { useTheme, useThemedStyles } from '@/state/theme';
 
 const PAGE_SIZE = 30;
 
-const ICONS: Record<NotificationType, string> = {
-  general: '📣',
-  event_reminder: '📅',
-  announcement: '📢',
-  message_alert: '💬',
-  skill_comment: '💬',
-  skill_reply: '↩️',
-  skill_interest: '🙋',
-  skill_accepted: '🤝',
-  skill_declined: '✉️',
-  skill_cancelled: '⚠️',
-  skill_kudos_request: '⭐',
+// each type's picture; a type without one here (e.g. skill_accepted) shows the bell
+const ICONS: Partial<Record<NotificationType, IconName>> = {
+  general: 'megaphone',
+  event_reminder: 'calendar',
+  announcement: 'megaphone',
+  message_alert: 'chat',
+  skill_comment: 'chat',
+  skill_reply: 'reply',
+  skill_interest: 'raise-hand',
+  skill_declined: 'mail',
+  skill_cancelled: 'warning',
+  skill_kudos_request: 'star',
 };
 
 // comments and replies open the post scrolled to its comments
@@ -189,7 +190,7 @@ export default function NotificationsScreen() {
             </Pressable>
           </View>
         ) : items.length === 0 ? (
-          <EmptyState emoji="🔔" title="You're all caught up" message="New notifications will show up here." />
+          <EmptyState icon="bell" title="You're all caught up" message="New notifications will show up here." />
         ) : (
           <>
             {items.map((notification) => {
@@ -206,9 +207,7 @@ export default function NotificationsScreen() {
                   accessibilityRole="button"
                   accessibilityLabel={label}
                   accessibilityHint={linked ? 'Opens it' : unread ? 'Marks it as read' : undefined}>
-                  <Text style={styles.icon} importantForAccessibility="no">
-                    {ICONS[notification.type] ?? '🔔'}
-                  </Text>
+                  <AppIcon name={ICONS[notification.type] ?? 'bell'} size={28} />
                   <View style={styles.text}>
                     <View style={styles.titleRow}>
                       <Text style={[styles.title, unread && styles.titleUnread]}>{notification.title}</Text>
@@ -290,9 +289,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     backgroundColor: colors.primarySurface,
     borderColor: colors.primaryBorder,
   },
-  icon: {
-    fontSize: 26,
-  },
   text: {
     flex: 1,
     marginLeft: 14,
@@ -324,7 +320,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   gone: {
     fontSize: 13,
-    color: colors.textMuted,
+    color: colors.textMutedOnSurface, // on the notification card (`surface`)
     fontStyle: 'italic',
     marginTop: 4,
   },

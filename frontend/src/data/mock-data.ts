@@ -8,6 +8,8 @@
  * UI-only extras that are not in the schema yet are marked "UI-only".
  */
 
+import type { IconName } from '@/components/app-icon';
+
 export const CATEGORIES = ['Academic', 'Sports', 'Arts', 'Tech', 'Social'] as const;
 export type Category = (typeof CATEGORIES)[number];
 
@@ -16,7 +18,7 @@ export type Club = {
   name: string;
   description: string;
   category: Category;
-  emoji: string; // UI-only: placeholder until clubs have logos
+  icon: IconName; // UI-only: the club's picture (components/app-icon.tsx) until clubs have logos
   member_count: number; // returned by GET /clubs
   rating: number; // UI-only: shown on Explore; no ratings table yet
 };
@@ -55,7 +57,7 @@ export const CLUBS: Club[] = [
     description:
       'Design, build, and program robots for campus showcases and intercollegiate competitions. No experience needed.',
     category: 'Tech',
-    emoji: '🤖',
+    icon: 'robot',
     member_count: 124,
     rating: 4.9,
   },
@@ -65,7 +67,7 @@ export const CLUBS: Club[] = [
     description:
       'Weekly photo walks around campus and the city, editing workshops, and an end-of-semester gallery show.',
     category: 'Arts',
-    emoji: '📷',
+    icon: 'camera',
     member_count: 89,
     rating: 4.2,
   },
@@ -75,7 +77,7 @@ export const CLUBS: Club[] = [
     description:
       'Casual game nights, esports scrimmages, and tournaments. All platforms and skill levels welcome.',
     category: 'Social',
-    emoji: '🎮',
+    icon: 'controller',
     member_count: 102,
     rating: 4.4,
   },
@@ -85,7 +87,7 @@ export const CLUBS: Club[] = [
     description:
       'Tech talks, coding nights, interview prep, and hackathon teams for anyone interested in computing.',
     category: 'Tech',
-    emoji: '💻',
+    icon: 'laptop',
     member_count: 156,
     rating: 4.7,
   },
@@ -95,7 +97,7 @@ export const CLUBS: Club[] = [
     description:
       'Painting, drawing, and mixed-media sessions with supplies provided. Share your work at open studio nights.',
     category: 'Arts',
-    emoji: '🎨',
+    icon: 'palette',
     member_count: 64,
     rating: 4.3,
   },
@@ -105,7 +107,7 @@ export const CLUBS: Club[] = [
     description:
       'Jam sessions, open mics, and the annual Fall Concert. Singers, players, and listeners all welcome.',
     category: 'Arts',
-    emoji: '🎵',
+    icon: 'music',
     member_count: 77,
     rating: 4.5,
   },
@@ -115,7 +117,7 @@ export const CLUBS: Club[] = [
     description:
       'MCAT study groups, shadowing info sessions, and talks from NYITCOM faculty and students.',
     category: 'Academic',
-    emoji: '🩺',
+    icon: 'stethoscope',
     member_count: 143,
     rating: 4.6,
   },
@@ -124,7 +126,7 @@ export const CLUBS: Club[] = [
     name: 'Basketball Club',
     description: 'Pickup games twice a week and intramural league play. Bring your sneakers.',
     category: 'Sports',
-    emoji: '🏀',
+    icon: 'basketball',
     member_count: 58,
     rating: 4.5,
   },
@@ -134,7 +136,7 @@ export const CLUBS: Club[] = [
     description:
       'Practice public speaking, debate current topics, and travel to regional debate tournaments.',
     category: 'Academic',
-    emoji: '🎤',
+    icon: 'microphone',
     member_count: 41,
     rating: 3.4,
   },
@@ -144,7 +146,7 @@ export const CLUBS: Club[] = [
     description:
       'The student government. Plans campus-wide events and brings student concerns to the administration.',
     category: 'Social',
-    emoji: '🏛️',
+    icon: 'building',
     member_count: 35,
     rating: 4.1,
   },
@@ -154,7 +156,7 @@ export const CLUBS: Club[] = [
     description:
       'Project teams, industry site visits, and the yearly STEM Symposium for all engineering majors.',
     category: 'Academic',
-    emoji: '⚙️',
+    icon: 'gear',
     member_count: 98,
     rating: 4.4,
   },
@@ -164,7 +166,7 @@ export const CLUBS: Club[] = [
     description:
       'Acting workshops, a fall play and spring musical, and monthly open mic nights for every kind of performer.',
     category: 'Arts',
-    emoji: '🎭',
+    icon: 'masks',
     member_count: 46,
     rating: 4.0,
   },

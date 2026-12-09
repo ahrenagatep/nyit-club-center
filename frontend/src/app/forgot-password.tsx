@@ -12,6 +12,7 @@ import {
 
 import { router, useLocalSearchParams } from "expo-router";
 
+import { AppIcon } from "@/components/app-icon";
 import { FormField } from "@/components/form-field";
 import type { ThemeColors } from "@/constants/theme";
 import { ApiError, authApi } from "@/lib/api";
@@ -159,7 +160,7 @@ export default function ForgotPasswordScreen() {
         {/* Header */}
         <View style={styles.header}>
           <View style={styles.logoBox}>
-            <Text style={styles.logoEmoji}>🔑</Text>
+            <AppIcon name="key" size={38} />
           </View>
 
           <Text style={styles.appTitle}>NYIT Campus</Text>
@@ -343,9 +344,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     marginBottom: 12,
   },
 
-  logoEmoji: {
-    fontSize: 34,
-  },
 
   appTitle: {
     color: colors.onHeader,

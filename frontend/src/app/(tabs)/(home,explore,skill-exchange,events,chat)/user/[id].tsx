@@ -11,10 +11,11 @@ import { ScreenHeader } from "@/components/screen-header";
 import type { ThemeColors } from "@/constants/theme";
 import { ApiError, usersApi, type UserProfile } from "@/lib/api";
 import { useAuth } from "@/state/auth";
-import { useThemedStyles } from "@/state/theme";
+import { useTheme, useThemedStyles } from "@/state/theme";
 
 export default function UserProfileScreen() {
     const styles = useThemedStyles(createStyles);
+    const { colors } = useTheme();
     const { session, user: me } = useAuth();
     const { id } = useLocalSearchParams<{ id: string }>();
     const userId = Number(id);
@@ -56,7 +57,7 @@ export default function UserProfileScreen() {
                 <ScreenHeader title={loading ? "Loading…" : "Profile"} />
                 <View style={styles.center}>
                     {loading ? (
-                        <ActivityIndicator />
+                        <ActivityIndicator size="large" color={colors.primary} accessibilityLabel="Loading profile" />
                     ) : (
                         <Text style={styles.message}>{error || "User not found."}</Text>
                     )}
@@ -172,6 +173,7 @@ const createStyles = (colors: ThemeColors) =>
             fontWeight: "bold",
             color: colors.text,
         },
+        // each club row is a box (`surfaceMuted`), so its text uses the *OnSurface jobs
         clubRow: {
             marginHorizontal: 20,
             marginBottom: 10,
@@ -179,6 +181,6 @@ const createStyles = (colors: ThemeColors) =>
             borderRadius: 14,
             backgroundColor: colors.surfaceMuted,
         },
-        clubName: { fontSize: 17, fontWeight: "bold", color: colors.text },
-        clubMeta: { marginTop: 4, fontSize: 14, color: colors.textMuted },
+        clubName: { fontSize: 17, fontWeight: "bold", color: colors.textOnSurface },
+        clubMeta: { marginTop: 4, fontSize: 14, color: colors.textMutedOnSurface },
     });

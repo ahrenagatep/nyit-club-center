@@ -13,6 +13,7 @@ import {
 } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 
+import { AppIcon } from "@/components/app-icon";
 import { EmptyState } from "@/components/club-cards";
 import { HeaderActions } from "@/components/header-actions";
 import { SkillPostCard } from "@/components/skill-cards";
@@ -247,7 +248,7 @@ export default function SkillExchangeScreen() {
                 {/*Search & Filter*/}
                 <View style={styles.searchSection}>
                     <View style={styles.searchBar}>
-                        <Text style={styles.searchIcon} importantForAccessibility="no">🔍</Text>
+                        <AppIcon name="search" size={20} style={styles.searchIcon} />
 
                         <TextInput
                             style={styles.searchInput}
@@ -328,7 +329,7 @@ export default function SkillExchangeScreen() {
                     </View>
                 ) : posts.length === 0 ? (
                     <EmptyState
-                        emoji={kind === "request" ? "🙋" : "🧑‍🏫"}
+                        icon={kind === "request" ? "raise-hand" : "teacher"}
                         title={filtering ? `No ${noun} match` : `No ${noun} yet`}
                         message={
                             filtering
@@ -615,7 +616,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     },
 
     searchIcon: {
-        fontSize: 20,
         marginRight: 8,
     },
 

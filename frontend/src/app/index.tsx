@@ -13,6 +13,7 @@ import {
 
 import { router, useLocalSearchParams } from "expo-router";
 
+import { AppIcon } from "@/components/app-icon";
 import type { ThemeColors } from "@/constants/theme";
 import { ApiError, authApi } from "@/lib/api";
 import { validateEmail } from "@/lib/validation";
@@ -124,7 +125,7 @@ export default function LoginScreen() {
       {/* BLUE HEADER */}
       <View style={styles.header}>
         <View style={styles.logoBox}>
-          <Text style={styles.logoEmoji}>🎓</Text>
+          <AppIcon name="grad-cap" size={36} />
         </View>
 
         <Text style={styles.appTitle}>NYIT Campus</Text>
@@ -159,9 +160,7 @@ export default function LoginScreen() {
         <View
           style={[styles.inputContainer, emailError && styles.inputInvalid]}
         >
-          <Text style={styles.inputIcon} importantForAccessibility="no">
-            ✉️
-          </Text>
+          <AppIcon name="mail" size={20} style={styles.inputIcon} />
 
           <TextInput
             style={styles.input}
@@ -190,9 +189,7 @@ export default function LoginScreen() {
         <View
           style={[styles.inputContainer, passwordError && styles.inputInvalid]}
         >
-          <Text style={styles.inputIcon} importantForAccessibility="no">
-            🔒
-          </Text>
+          <AppIcon name="lock" size={20} style={styles.inputIcon} />
 
           <TextInput
             style={styles.input}
@@ -217,9 +214,7 @@ export default function LoginScreen() {
             accessibilityRole="button"
             accessibilityLabel={showPassword ? "Hide password" : "Show password"}
           >
-            <Text style={styles.eyeIcon}>
-              {showPassword ? "🙈" : "👁️"}
-            </Text>
+            <AppIcon name={showPassword ? "eye-off" : "eye"} size={22} />
           </Pressable>
         </View>
         {passwordError && (
@@ -364,9 +359,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     marginBottom: 14,
   },
 
-  logoEmoji: {
-    fontSize: 32,
-  },
 
   appTitle: {
     color: colors.onHeader,
@@ -419,9 +411,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
 
   inputIcon: {
-    fontSize: 17,
     marginRight: 10,
-    color: colors.textMutedIcon,
   },
 
   input: {
@@ -431,9 +421,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     letterSpacing: 0, //delete this if not needed
   },
 
-  eyeIcon: {
-    fontSize: 18,
-  },
 
   eyeButton: {
     minWidth: 44,

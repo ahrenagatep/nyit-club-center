@@ -12,6 +12,7 @@ import {
   type TextInputProps,
 } from "react-native";
 
+import { AppIcon } from "@/components/app-icon";
 import type { ThemeColors } from "@/constants/theme";
 import { useTheme, useThemedStyles } from "@/state/theme";
 
@@ -48,7 +49,7 @@ export function FormField({
               visible ? `Hide ${label.toLowerCase()}` : `Show ${label.toLowerCase()}`
             }
           >
-            <Text style={styles.eyeIcon}>{visible ? "🙈" : "👁️"}</Text>
+            <AppIcon name={visible ? "eye-off" : "eye"} size={22} />
           </Pressable>
         )}
       </View>
@@ -96,9 +97,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: "center",
   },
 
-  eyeIcon: {
-    fontSize: 18,
-  },
 
   // reserves space under each field so errors don't shift the layout
   fieldError: {
