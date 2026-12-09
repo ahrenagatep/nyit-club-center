@@ -71,7 +71,7 @@ export default function ProfileScreen() {
 
     //only admins can see
     const isAdmin = role === "admin";
-    //const isAdmin = true; //temp for testing
+    //const isAdmin = true; //temp for testing***************
 
     // Most recently joined first
     const recentClubs = myClubs.slice(0, PREVIEW_COUNT);

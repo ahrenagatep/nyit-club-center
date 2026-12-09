@@ -355,16 +355,43 @@ export const clubsApi = {
 };
 
 //------Club Requests--------
-// a student asks the admin for a new club
+// a student asks the admin for a new club; an admin approves or rejects it
+
 export type ClubRequestInput = { name: string; description: string; category: string };
+
+// One club request, plus who asked. 
+export type ApiClubRequest = {
+  club_id: number;
+  name: string;
+  description: string;
+  category: string | null;
+  status: 'pending' | 'approved' | 'rejected';
+  rejection_reason: string | null;
+  created_at: string;
+  requester_first_name: string | null;
+  requester_last_name: string | null;
+  requester_username: string | null;
+  requester_email: string | null;
+};
+
 export const clubRequestsApi = {
-  /**sends the club to an admin for approval*/
+  //sends the club to an admin for approval
   create: (token: string, body: ClubRequestInput) =>
     apiRequest<{ club_id: number; name: string; status?: string }>('/clubs', {
       method: 'POST',
       token,
       body,
     }),
+
+  // ----- admin only (the backend checks the role too) -----
+  //The requests waiting for review, oldest first. 
+  pending: (token: string) => apiRequest<ApiClubRequest[]>('/clubs/requests', { token }),
+  // The club goes live and the student becomes president. 
+  approve: (id: number, token: string) =>
+    apiRequest<unknown>(`/clubs/${id}/approve`, { method: 'POST', token }),
+  // The student sees the reason and can try again. 
+  reject: (id: number, token: string, reason: string) =>
+    apiRequest<unknown>(`/clubs/${id}/reject`, { method: 'POST', token, body: { reason } }),
 };
 
 export const membershipsApi = {
