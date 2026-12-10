@@ -1,4 +1,21 @@
 # Changelog
+## 2026-12-09
+### Backend
+#### Anson Chen
+- Added `POST /clubs/requests` (signed in, any student): ask an admin to create a new club.
+  - Body (JSON): `{ "name": "Chess Club", "category": "Academic", "description": "Weekly chess games" }` (category is one of Academic, Sports, Arts, Tech, Social) 
+  - Returns `201 Created` with `{ "request_id", "requester_id", "name", "description", "category", "created_at" }`
+  - Errors: `400` (missing fields, bad category, name over 150 characters, inappropriate language), `401` (no/bad token), `404` (no profile), `409` (a club or a waiting request already has that name)
+- Added `GET /clubs/requests` (admin only): every waiting club request, oldest first.
+  - Returns `200 OK` with an array. Each item has `request_id`, `requester_id`, `name`, `description`, `category`, `created_at`, plus `requester_first_name`, `requester_last_name`, `requester_username`, `requester_email`
+  - Errors: `401`, `403` (not an admin)
+- Added `POST /clubs/requests/:requestId/approve` (admin only): creates the club, with the student who asked as its president, and removes the request.
+  - Returns `201 Created` with `{ "message": "Club request approved", "club": { "club_id", "president_id", "name", "description", "category", "created_at" } }`
+  - Errors: `400` (id isn't a number), `401`, `403`, `404` (no such request), `409` (a club with that name was created in the meantime)
+- Added `DELETE /clubs/requests/:requestId` (admin only): denies a request by deleting it.
+  - Returns `200 OK` with `{ "message": "Club request denied", "request_id": 3 }`
+  - Errors: `400`, `401`, `403`, `404`
+- Database: new `sql/017_create_club_requests.sql`
 ## 2026-11-28
 ### Backend
 #### Anson Chen

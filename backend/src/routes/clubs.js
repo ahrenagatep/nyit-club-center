@@ -1,12 +1,19 @@
 // /clubs browsing is public, managing clubs requires auth + role
 
 const express = require('express');
-const { listClubs, getClub, createClub, updateClub, deleteClub, joinClub, leaveClub, transferOwnership, createAnnouncement, listAnnouncements, updateAnnouncement, deleteAnnouncement, sendClubMessage, listClubMessages } = require('../controllers/clubsController');
+const { listClubs, getClub, createClub, updateClub, deleteClub, joinClub, leaveClub, transferOwnership, createAnnouncement, listAnnouncements, updateAnnouncement, deleteAnnouncement, sendClubMessage, listClubMessages, submitClubRequest, listClubRequests, approveClubRequest, denyClubRequest } = require('../controllers/clubsController');
 const { requireAuth } = require('../middleware/auth');
 const { requireRole } = require('../middleware/requireRole');
 const { requireProfile } = require('../middleware/requireProfile');
 
 const router = express.Router();
+
+// club requests: any student can ask for a new club, only an admin can see / approve / deny
+// MUST stay above '/:id' routes, or Express would treat "requests" as a club id
+router.post('/requests', requireAuth, requireProfile, submitClubRequest); // body: { name, description, category } -> 201 + new request
+router.get('/requests', requireAuth, requireProfile, requireRole('admin'), listClubRequests); // waiting requests, oldest first
+router.post('/requests/:requestId/approve', requireAuth, requireProfile, requireRole('admin'), approveClubRequest); // creates the club -> 201 { message, club }
+router.delete('/requests/:requestId', requireAuth, requireProfile, requireRole('admin'), denyClubRequest); // deny = delete -> 200 { message, request_id }
 
 // anyone can browse/search/create clubs
 router.get('/', listClubs);     // returns array of clubs in json

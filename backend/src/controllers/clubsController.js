@@ -86,6 +86,28 @@ async function getClub(req, res) {
   }
 }
 
+// inserts the club AND makes presidentId its president in memberships.
+// used by createClub and approveClubRequest, so both create clubs the same way.
+async function insertClubWithPresident(client, presidentId, name, description, category) {
+  const result = await client.query(
+    `INSERT INTO clubs (president_id, name, description, category)
+     VALUES ($1, $2, $3, $4)
+     RETURNING club_id, president_id, name, description, category, created_at`,
+    [presidentId, name, description, category]
+  );
+
+  const club = result.rows[0];
+
+  // add the creator as the president in the memberships table
+  await client.query(
+    `INSERT INTO memberships (user_id, club_id, role, status)
+     VALUES ($1, $2, 'president', 'active')`,
+    [presidentId, club.club_id]
+  );
+
+  return club;
+}
+
 // POST /clubs
 // Requires requireAuth , any student can create a club -> becomes the president of club
 async function createClub(req, res) {
@@ -109,24 +131,12 @@ async function createClub(req, res) {
   try {
     await client.query('BEGIN');
 
-    const result = await client.query(
-      `INSERT INTO clubs (president_id, name, description, category)
-       VALUES ($1, $2, $3, $4)
-       RETURNING club_id, president_id, name, description, category, created_at`,
-      [president_id, String(name).trim(), String(description).trim(), chosenCategory]
-    );
-
-    const club = result.rows[0];
-
-    // add the creator as the president in the memberships table
-    await client.query(
-      `INSERT INTO memberships (user_id, club_id, role, status)
-       VALUES ($1, $2, 'president', 'active')`,
-      [president_id, club.club_id]
+    const club = await insertClubWithPresident(
+      client, president_id, String(name).trim(), String(description).trim(), chosenCategory
     );
 
     await client.query('COMMIT');
-    res.status(201).json(result.rows[0]);
+    res.status(201).json(club);
   } catch (err) {
     await client.query('ROLLBACK');
 
@@ -563,6 +573,157 @@ async function listClubMessages(req, res) {
   }
 }
 
+// ENDPOINTS FOR CLUB REQUESTS (student asks -> admin approves / denies)
+
+const CLUB_NAME_MAX = 150;
+
+// true if value is a whole number like 7 or "7" (not "abc" or 1.5)
+function isWholeNumber(value) {
+  return Number.isInteger(Number(value)) && String(value).trim() !== '';
+}
+
+// POST /clubs/requests
+// requires requireAuth + requireProfile in the route, any student can ask
+// req.body: { name, description, category } -> 201 the new request, 400 bad input, 409 name taken
+async function submitClubRequest(req, res) {
+  const missing = missingFields(req.body || {}, ['name', 'description', 'category']);
+  if (missing.length) {
+    return res.status(400).json({ error: `Missing fields: ${missing.join(', ')}` });
+  }
+
+  const name = String(req.body.name).trim();
+  const description = String(req.body.description).trim();
+
+  const chosenCategory = normalizeCategory(req.body.category);
+  if (!chosenCategory) {
+    return res.status(400).json({ error: `Invalid category, must be one of: ${CATEGORIES.join(', ')}` });
+  }
+  if (name.length > CLUB_NAME_MAX) {
+    return res.status(400).json({ error: `name must be ${CLUB_NAME_MAX} characters or less` });
+  }
+  if (containsProfanity(name) || containsProfanity(description)) {
+    return res.status(400).json({ error: 'Request contains inappropriate language' });
+  }
+
+  try {
+    // no point asking for a club that already exists
+    const existing = await pool.query('SELECT club_id FROM clubs WHERE lower(name) = lower($1)', [name]);
+    if (existing.rows[0]) {
+      return res.status(409).json({ error: 'A club with that name already exists!' });
+    }
+
+    const result = await pool.query(
+      `INSERT INTO club_requests (requester_id, name, description, category)
+       VALUES ($1, $2, $3, $4)
+       RETURNING request_id, requester_id, name, description, category, created_at`,
+      [req.user.user_id, name, description, chosenCategory]
+    );
+
+    res.status(201).json(result.rows[0]);
+  } catch (err) {
+    if (err.code === '23505') { // someone already has a waiting request with this name
+      return res.status(409).json({ error: 'A request for a club with that name is already waiting for review' });
+    }
+    console.error(err);
+    res.status(500).json({ error: 'Failed to send club request' });
+  }
+}
+
+// GET /clubs/requests
+// admin only (requireRole('admin') in the route) -> waiting requests, oldest first, with who asked
+async function listClubRequests(req, res) {
+  try {
+    const result = await pool.query(
+      `SELECT r.request_id, r.requester_id, r.name, r.description, r.category, r.created_at,
+              u.first_name AS requester_first_name, u.last_name AS requester_last_name,
+              u.username AS requester_username, u.nyit_email AS requester_email
+       FROM club_requests r
+       LEFT JOIN users u ON u.user_id = r.requester_id
+       ORDER BY r.created_at ASC, r.request_id ASC`
+    );
+
+    res.json(result.rows);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Failed to fetch club requests' });
+  }
+}
+
+// POST /clubs/requests/:requestId/approve
+// admin only -> creates the club (requester becomes president) and removes the request
+// -> 201 the new club, 400 bad id, 404 request not found, 409 club name taken
+async function approveClubRequest(req, res) {
+  const { requestId } = req.params;
+  if (!isWholeNumber(requestId)) {
+    return res.status(400).json({ error: 'Invalid request id' });
+  }
+
+  const client = await pool.connect();
+
+  try {
+    // transaction: create the club + delete the request together, or neither happens
+    await client.query('BEGIN');
+
+    // FOR UPDATE locks the row so two admins clicking approve at once can't make two clubs
+    const found = await client.query(
+      'SELECT requester_id, name, description, category FROM club_requests WHERE request_id = $1 FOR UPDATE',
+      [requestId]
+    );
+    const request = found.rows[0];
+
+    if (!request) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Club request not found' });
+    }
+
+    // same code POST /clubs uses, so an approved club looks just like a normally created one
+    const club = await insertClubWithPresident(
+      client, request.requester_id, request.name, request.description, request.category
+    );
+
+    await client.query('DELETE FROM club_requests WHERE request_id = $1', [requestId]);
+
+    await client.query('COMMIT');
+    res.status(201).json({ message: 'Club request approved', club });
+  } catch (err) {
+    await client.query('ROLLBACK');
+
+    if (err.code === '23505') { // a club with this name was made after the request was sent
+      return res.status(409).json({ error: 'A club with that name already exists! Deny this request instead.' });
+    }
+    console.error(err);
+    res.status(500).json({ error: 'Failed to approve club request' });
+  } finally {
+    client.release();
+  }
+}
+
+// DELETE /clubs/requests/:requestId
+// admin only, "deny" -> deletes the request -> 200 { message, request_id }, 400 bad id, 404 not found
+async function denyClubRequest(req, res) {
+  const { requestId } = req.params;
+  if (!isWholeNumber(requestId)) {
+    return res.status(400).json({ error: 'Invalid request id' });
+  }
+
+  try {
+    const result = await pool.query(
+      'DELETE FROM club_requests WHERE request_id = $1 RETURNING request_id',
+      [requestId]
+    );
+
+    if (!result.rows[0]) {
+      return res.status(404).json({ error: 'Club request not found' });
+    }
+
+    res.json({ message: 'Club request denied', request_id: Number(requestId) });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Failed to deny club request' });
+  }
+}
+
 module.exports = { listClubs, getClub, createClub, updateClub, deleteClub, joinClub, leaveClub, transferOwnership,
   createAnnouncement, listAnnouncements, updateAnnouncement, deleteAnnouncement,
-  sendClubMessage, listClubMessages };
+  sendClubMessage, listClubMessages,
+  submitClubRequest, listClubRequests, approveClubRequest, denyClubRequest };
