@@ -60,7 +60,9 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     height: 20,
     borderRadius: 10,
     paddingHorizontal: 5,
-    backgroundColor: colors.error,
+    // danger + onDanger are the palette's matched "red fill + its text" pair (error is a red for text,
+    // and in Dark it's too light to hold a white number)
+    backgroundColor: colors.danger,
     borderWidth: 2,
     borderColor: colors.onHeader,
     alignItems: 'center',
