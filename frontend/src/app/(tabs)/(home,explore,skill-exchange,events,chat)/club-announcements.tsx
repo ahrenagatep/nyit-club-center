@@ -24,7 +24,7 @@ export default function ClubAnnouncementsScreen() {
         <View style={styles.container}>
 
             <ScreenHeader
-                title="Annoucements"
+                title="Announcements"
                 subtitle="Updates and Information"
             />
 
@@ -37,7 +37,7 @@ export default function ClubAnnouncementsScreen() {
 
                     <View style={styles.emptyContainer}>
                         <AppIcon name="megaphone" size={26} style={styles.emptyIcon} />
-                        <Text style={styles.emptyTitle}>No annoucements yet</Text>
+                        <Text style={styles.emptyTitle}>No announcements yet</Text>
                         <Text style={styles.emptyText}>Check back later</Text>
                     </View>
                 ) : (

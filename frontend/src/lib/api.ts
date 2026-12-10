@@ -370,6 +370,40 @@ export const clubsApi = {
     apiRequest<unknown>(`/clubs/${id}/join`, { method: 'DELETE', token }),
 };
 
+//------Club Chat--------
+// a club's group chat. only the club's members (any role) or an admin can read or send;
+// anyone else gets 403, and 404 if the club doesn't exist.
+
+/** One message in a club's group chat, from GET /clubs/:id/messages (sender details included). */
+export type ClubMessage = {
+  message_id: number;
+  club_id: number;
+  sender_id: number;
+  content: string;
+  sent_at: string; // ISO timestamp
+  // the sender's public details (null if their account was deleted)
+  username: string | null;
+  first_name: string | null;
+  last_name: string | null;
+  profile_image: string | null;
+};
+
+/** What POST /clubs/:id/messages sends back: the saved message, without the sender details. */
+export type SentClubMessage = Pick<ClubMessage, 'message_id' | 'club_id' | 'sender_id' | 'content' | 'sent_at'>;
+
+/** Same cap the backend checks (MESSAGE_MAX in clubsController.js). */
+export const CLUB_MESSAGE_MAX_LENGTH = 2000;
+
+export const clubMessagesApi = {
+  /** The club's whole chat, oldest first (no paging yet). */
+  list: (token: string, clubId: number) =>
+    apiRequest<{ messages: ClubMessage[] }>(`/clubs/${clubId}/messages`, { token }),
+
+  /** Posts a message as the signed-in user (the server takes the sender from the token). */
+  send: (token: string, clubId: number, content: string) =>
+    apiRequest<SentClubMessage>(`/clubs/${clubId}/messages`, { method: 'POST', body: { content }, token }),
+};
+
 //------Club Requests--------
 // a student asks the admin for a new club; an admin approves or rejects it
 

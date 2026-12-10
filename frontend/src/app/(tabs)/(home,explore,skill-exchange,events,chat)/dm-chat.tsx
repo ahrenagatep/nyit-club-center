@@ -276,7 +276,7 @@ export default function DmChatScreen() {
         {/* the bar at the bottom: errors, the counter, then the box + Send. */}
         <View style={styles.composer}>
           {sendError ? (
-            <Text style={styles.errorText} accessibilityRole="alert">
+            <Text style={styles.sendErrorText} accessibilityRole="alert">
               Not sent: {sendError}
             </Text>
           ) : null}
@@ -441,14 +441,22 @@ const createStyles = (colors: ThemeColors) =>
       fontSize: 15,
       fontWeight: '700',
     },
+    // the counter and send error sit in the message bar (`surface`), so they use the *OnSurface jobs
     counter: {
-      color: colors.textMuted,
+      color: colors.textMutedOnSurface,
       fontSize: 12,
       textAlign: 'right',
       marginBottom: 4,
     },
     errorText: {
       color: colors.error,
+      fontSize: 14,
+      paddingHorizontal: 16,
+      paddingVertical: 6,
+      textAlign: 'center',
+    },
+    sendErrorText: {
+      color: colors.errorOnSurface,
       fontSize: 14,
       paddingHorizontal: 16,
       paddingVertical: 6,

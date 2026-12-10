@@ -33,7 +33,9 @@ export default function TabLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: colors.primaryOnSurface,
+        // the selected tab's label is text on the bar (`surface`), so it uses the accent made for text there
+        // (same blue as primaryOnSurface in Light/NYIT/Cosmo; in Dark the button blue is too dim to read)
+        tabBarActiveTintColor: colors.textAccentOnSurface,
         tabBarInactiveTintColor: colors.textTabInactive,
         tabBarStyle: {
           backgroundColor: colors.surface,
