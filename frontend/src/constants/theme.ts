@@ -200,6 +200,8 @@ export const LightColors = {
   placeholderOnSurface: '#696C7A',
   /** Login: hint text in the filled text boxes (see `placeholderForm`). */
   placeholderFormOnSurface: '#6B6E7A',
+  /** Error text drawn on a card or bar (see `error`), e.g. "Not sent: …" above the chat message box. */
+  errorOnSurface: '#C62828',
   /** Home and Explore: the ▽ filter button next to the search bar. */
   textFilterIcon: '#000000',
 
@@ -342,6 +344,7 @@ export const DarkColors: ThemeColors = {
   borderStrongOnSurface: '#3A3F4A',
   placeholderOnSurface: '#858C99',
   placeholderFormOnSurface: '#858C99',
+  errorOnSurface: '#F0746A',
   textFilterIcon: '#FFFFFF',
 
   // ---------- Switches ----------
@@ -471,6 +474,7 @@ export const NyitColors: ThemeColors = {
   borderStrongOnSurface: '#22346E',
   placeholderOnSurface: '#4C5A88',
   placeholderFormOnSurface: '#4C5A88',
+  errorOnSurface: '#8C1D12', // same deep red as errorProfile; the light `error` pink disappears on yellow
   textFilterIcon: '#22346E',
 
   // ---------- Switches ----------
@@ -599,6 +603,7 @@ export const CosmoColors: ThemeColors = {
   borderStrongOnSurface: '#680081',
   placeholderOnSurface: '#5E4A7A',
   placeholderFormOnSurface: '#5E4A7A',
+  errorOnSurface: '#8E1A3C', // same deep rose as errorProfile; the light `error` pink disappears on lilac
   textFilterIcon: '#350157',
 
   // ---------- Switches ----------

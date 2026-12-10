@@ -1,4 +1,4 @@
-import React, { useCallback, useRef, useState } from "react";
+import React, { useCallback, useMemo, useRef, useState } from "react";
 import {
     View,
     Text,
@@ -13,8 +13,9 @@ import { AppIcon } from "@/components/app-icon";
 import { ChatAvatar } from "@/components/chat-avatar";
 import { HeaderActions } from "@/components/header-actions";
 import type { ThemeColors } from "@/constants/theme";
-import { ApiError, directMessagesApi, type DmConversation } from "@/lib/api";
-import { formatListTime, fullName, previewText } from "@/lib/chat";
+import { ApiError, clubMessagesApi, directMessagesApi, type ClubMessage, type DmConversation } from "@/lib/api";
+import { clubPreviewText, formatListTime, fullName, previewText } from "@/lib/chat";
+import { useAppState } from "@/state/app-state";
 import { useAuth } from "@/state/auth";
 import { useTheme, useThemedStyles } from "@/state/theme";
 
@@ -25,7 +26,10 @@ export default function ChatScreen() {
     const { colors } = useTheme();
     const { session } = useAuth();
     const [chatType, setChatType] = useState< "group" | "DM">("group");
-    const [groupChats, setGroupChats] = useState<any[]>([]);
+    const { myClubs } = useAppState(); // the clubs this user is in = their group chats
+    // newest msg in each club's chat, by club id: undefined = not loaded yet, null = no messages yet
+    const [clubLatest, setClubLatest] = useState<Record<number, ClubMessage | null>>({});
+    const clubsInFlight = useRef(false);
     const [directMessages, setDirectMessages] = useState<DmConversation[]>([]);
     const [dmLoaded, setDmLoaded] = useState(false);
     const [dmError, setDmError] = useState<string | null>(null);
@@ -47,14 +51,63 @@ export default function ChatScreen() {
         }
     }, [session]);
 
+    // each club chat's newest msg, for the Group Chats rows. there's no "latest message" route yet,
+    // so this reads each club's chat (GET /clubs/:id/messages) and keeps the last one.
+    const loadClubChats = useCallback(async () => {
+        if (!session || clubsInFlight.current || myClubs.length === 0) return;
+        clubsInFlight.current = true;
+        try {
+            // allSettled: one club failing doesn't stop the others from showing
+            const results = await Promise.allSettled(
+                myClubs.map((club) => clubMessagesApi.list(session.access_token, club.club_id)),
+            );
+            setClubLatest((previous) => {
+                const next = { ...previous };
+                results.forEach((result, i) => {
+                    if (result.status === "fulfilled") {
+                        const { messages } = result.value;
+                        next[myClubs[i].club_id] = messages.length ? messages[messages.length - 1] : null;
+                    }
+                });
+                return next;
+            });
+        } finally {
+            clubsInFlight.current = false;
+        }
+    }, [session, myClubs]);
+
     // load on focus (so coming back from a chat shows the newest msg), then poll; stop when the tab loses focus
     useFocusEffect(
         useCallback(() => {
             loadConversations();
-            const timer = setInterval(loadConversations, LIST_POLL_MS);
+            loadClubChats();
+            const timer = setInterval(() => {
+                loadConversations();
+                loadClubChats();
+            }, LIST_POLL_MS);
             return () => clearInterval(timer);
-        }, [loadConversations]),
+        }, [loadConversations, loadClubChats]),
     );
+
+    // one row per joined club: newest activity first, then clubs with no messages yet (A to Z)
+    const groupChats = useMemo(() => {
+        const rows = myClubs.map((club) => {
+            const latest = clubLatest[club.club_id];
+            return {
+                id: club.club_id,
+                name: club.name,
+                sentAt: latest ? Date.parse(latest.sent_at) : null,
+                time: latest ? formatListTime(latest.sent_at) : "",
+                lastMessage: latest === undefined ? "Loading…" : latest === null ? "No messages yet" : clubPreviewText(latest),
+            };
+        });
+        return rows.sort((a, b) => {
+            if (a.sentAt !== null && b.sentAt !== null) return b.sentAt - a.sentAt;
+            if (a.sentAt !== null) return -1;
+            if (b.sentAt !== null) return 1;
+            return a.name.localeCompare(b.name);
+        });
+    }, [myClubs, clubLatest]);
 
     const openNewMessage = () => router.push("/new-message");
 
@@ -136,15 +189,20 @@ export default function ChatScreen() {
                             groupChats.map((chat) => (
                                 <Pressable
                                     key={chat.id}
-                                    style={styles.chatCard}
+                                    style={({ pressed }) => [styles.chatCard, pressed && styles.pressed]}
                                     onPress={() =>
                                         router.push({
                                             pathname: "/club-chat",
+                                            // same params the club page's Club Chat button sends
                                             params: {
-                                                chatId: chat.id,
+                                                clubId: String(chat.id),
+                                                name: chat.name,
                                             },
                                         })
                                     }
+                                    accessibilityRole="button"
+                                    accessibilityLabel={`${chat.name}${chat.time ? `, ${chat.time}` : ""}: ${chat.lastMessage}`}
+                                    accessibilityHint="Opens the club chat"
                                 >
                                     <View style={styles.avatar}>
                                         <Text style={styles.avatarText}>{chat.name?.charAt(0)?.toUpperCase()}</Text>
@@ -152,7 +210,7 @@ export default function ChatScreen() {
 
                                     <View style={styles.chatInfo}>
                                         <View style={styles.chatTopRow}>
-                                            <Text style={styles.chatName}>{chat.name}</Text>
+                                            <Text style={styles.chatName} numberOfLines={1}>{chat.name}</Text>
                                             <Text style={styles.timeText}>{chat.time}</Text>
                                         </View>
 
@@ -418,7 +476,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     },
 
     avatarText: {
-        color: colors.textAccent,
+        color: colors.textAccentOnSurface, // on the light avatar circle, like ChatAvatar's initials
         fontSize: 20,
         fontWeight: "bold",
     },

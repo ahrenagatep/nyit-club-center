@@ -94,10 +94,10 @@ export default function ClubScreen() {
         // showClub off: every event here is hosted by this club
         clubEvents.events.map((event) => <EventCard key={event.event_id} event={event} showClub={false} />)
       )}
-      {/*This makes it so only joined members have access to annoucements, non members would only see About & Upcoming Events */}
+      {/*This makes it so only joined members have access to announcements, non members would only see About & Upcoming Events */}
       {joined && (
         <>
-          <Text style={cardStyles.sectionTitle} accessibilityRole="header">Annoucements</Text>
+          <Text style={cardStyles.sectionTitle} accessibilityRole="header">Announcements</Text>
 
           <Pressable
             style={({ pressed }) => [
@@ -116,6 +116,25 @@ export default function ClubScreen() {
             <View>
               <Text style={styles.announcementButtonTitle}>Club Announcements</Text>
               <Text style={styles.announcementButtonText}> View updated and info the club</Text>
+            </View>
+
+            <Text style={styles.arrow}>›</Text>
+          </Pressable>
+
+          {/* the club's group chat; members only, like Announcements (the chat screen also checks with the server) */}
+          <Pressable
+            style={({ pressed }) => [styles.announcementButton, pressed && styles.pressed]}
+            onPress={() =>
+              router.push({
+                pathname: '/club-chat',
+                params: { clubId: String(club.club_id), name: club.name },
+              })
+            }
+            accessibilityRole="button"
+            accessibilityLabel={`Club Chat: talk with the members of ${club.name}`}>
+            <View>
+              <Text style={styles.announcementButtonTitle}>Club Chat</Text>
+              <Text style={styles.announcementButtonText}>Talk with the other members of the club</Text>
             </View>
 
             <Text style={styles.arrow}>›</Text>

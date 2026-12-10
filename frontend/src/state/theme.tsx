@@ -32,6 +32,7 @@ const ON_SURFACE: Partial<Record<ThemeColorName, ThemeColorName>> = {
   borderStrong: 'borderStrongOnSurface',
   placeholder: 'placeholderOnSurface',
   placeholderForm: 'placeholderFormOnSurface',
+  error: 'errorOnSurface',
   switchTrackOn: 'switchTrackOnOnSurface',
   switchTrackOff: 'switchTrackOffOnSurface',
   switchThumb: 'switchThumbOnSurface',
