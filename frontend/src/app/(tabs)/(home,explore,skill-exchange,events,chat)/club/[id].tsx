@@ -1,6 +1,7 @@
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 
+import { AnnouncementPreview } from '@/components/announcement-preview';
 import { AppIcon } from '@/components/app-icon';
 import { EmptyState, EventCard, createCardStyles } from '@/components/club-cards';
 import { ScreenHeader } from '@/components/screen-header';
@@ -88,25 +89,47 @@ export default function ClubScreen() {
         </View>
       </View>
 
-      <Pressable
-        onPress={() => toggleJoin(club.club_id)}
-        style={({ pressed }) => [
-          styles.joinButton,
-          joined && styles.joinButtonJoined,
-          pressed && styles.pressed,
-        ]}
-        accessibilityRole="button"
-        accessibilityState={{ selected: joined }}
-        accessibilityLabel={joined ? `Leave ${club.name}` : `Join ${club.name}`}>
-        <Text style={[styles.joinText, joined && styles.joinTextJoined]}>
-          {joined ? '✓ Joined' : 'Join Club'}
-        </Text>
-      </Pressable>
+      <View style={styles.joinRow}>
+        <Pressable
+          onPress={() => toggleJoin(club.club_id)}
+          style={({ pressed }) => [
+            styles.joinButton,
+            joined && styles.joinButtonJoined,
+            pressed && styles.pressed,
+          ]}
+          accessibilityRole="button"
+          accessibilityState={{ selected: joined }}
+          accessibilityLabel={joined ? `Leave ${club.name}` : `Join ${club.name}`}>
+          <Text style={[styles.joinText, joined && styles.joinTextJoined]}>
+            {joined ? '✓ Joined' : 'Join Club'}
+          </Text>
+        </Pressable>
+
+        {/* the club's group chat, members only (the chat screen also checks with the server).
+            sits next to "Joined" so it shows up exactly when chat becomes available */}
+        {joined && (
+          <Pressable
+            onPress={() =>
+              router.push({
+                pathname: '/club-chat',
+                params: { clubId: String(club.club_id), name: club.name },
+              })
+            }
+            style={({ pressed }) => [styles.chatButton, pressed && styles.pressed]}
+            accessibilityRole="button"
+            accessibilityLabel={`Open ${club.name} group chat`}>
+            <AppIcon name="chat" size={26} />
+          </Pressable>
+        )}
+      </View>
 
       <Text style={cardStyles.sectionTitle} accessibilityRole="header">
         About
       </Text>
       <Text style={styles.body}>{club.description}</Text>
+
+      {/* newest announcements + "View all"; members only, like before. null = don't load for non-members */}
+      <AnnouncementPreview clubId={joined ? club.club_id : null} clubName={club.name} />
 
       <Text style={cardStyles.sectionTitle} accessibilityRole="header">
         Upcoming Events
@@ -125,56 +148,7 @@ export default function ClubScreen() {
         // showClub off: every event here is hosted by this club
         clubEvents.events.map((event) => <EventCard key={event.event_id} event={event} showClub={false} />)
       )}
-      {/*This makes it so only joined members have access to announcements, non members would only see About & Upcoming Events */}
-      {joined && (
-        <>
-          <Text style={cardStyles.sectionTitle} accessibilityRole="header">Announcements</Text>
 
-          <Pressable
-            style={({ pressed }) => [
-              styles.announcementButton,
-              pressed && styles.pressed,
-            ]}
-            onPress={() =>
-              router.push({
-                pathname: "/club-announcements",
-                params: {
-                  clubId: String(club.club_id),
-                  name: club.name,
-                },
-              })
-            }
-            accessibilityRole="button"
-            accessibilityLabel={`Club Announcements: updates and info from ${club.name}`}
-          >
-            <View>
-              <Text style={styles.announcementButtonTitle}>Club Announcements</Text>
-              <Text style={styles.announcementButtonText}>View updates and info from the club</Text>
-            </View>
-
-            <Text style={styles.arrow}>›</Text>
-          </Pressable>
-
-          {/* the club's group chat; members only, like Announcements (the chat screen also checks with the server) */}
-          <Pressable
-            style={({ pressed }) => [styles.announcementButton, pressed && styles.pressed]}
-            onPress={() =>
-              router.push({
-                pathname: '/club-chat',
-                params: { clubId: String(club.club_id), name: club.name },
-              })
-            }
-            accessibilityRole="button"
-            accessibilityLabel={`Club Chat: talk with the members of ${club.name}`}>
-            <View>
-              <Text style={styles.announcementButtonTitle}>Club Chat</Text>
-              <Text style={styles.announcementButtonText}>Talk with the other members of the club</Text>
-            </View>
-
-            <Text style={styles.arrow}>›</Text>
-          </Pressable>
-        </>
-      )}
 
       {/*only admins see this */}
       {isAdmin && (
@@ -214,9 +188,15 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     color: colors.textAccentOnSurface,
     fontSize: 14,
   },
-  joinButton: {
+  // Join button + (members) the chat icon button, side by side
+  joinRow: {
+    flexDirection: 'row',
+    gap: 10,
     marginHorizontal: 20,
     marginTop: 22,
+  },
+  joinButton: {
+    flex: 1,
     minHeight: 52,
     borderRadius: 14,
     justifyContent: 'center',
@@ -236,6 +216,17 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   joinTextJoined: {
     color: colors.textAccentOnSurface,
   },
+  // square, same height and outline as the "Joined" button next to it
+  chatButton: {
+    width: 52,
+    minHeight: 52,
+    borderRadius: 14,
+    borderWidth: 2,
+    borderColor: colors.primary,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   pressed: {
     opacity: 0.7,
   },
@@ -246,35 +237,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     color: colors.text,
   },
 
-  announcementButton: {
-    marginHorizontal: 20,
-    marginTop: 10,
-    padding: 18,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: colors.borderAnnouncements,
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-
-  announcementButtonTitle: {
-    fontSize: 17,
-    fontWeight: "bold",
-    color: colors.text,
-  },
-
-  announcementButtonText: {
-    fontSize: 14,
-    color: colors.textMutedAnnouncements,
-    marginTop: 5,
-    maxWidth: 280,
-  },
-
-  arrow: {
-    fontSize: 30,
-    color: colors.textAccent,
-  },
 
   deleteButton: {
     marginHorizontal: 20,
@@ -292,4 +254,5 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontSize: 17,
     fontWeight: 'bold',
   },
+
 });
