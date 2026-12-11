@@ -274,7 +274,7 @@ async function transferOwnership(req, res) {
     await client.query('UPDATE clubs SET president_id = $1 WHERE club_id = $2', [new_id, club_id]);
 
     // update the old president's role to officer (could be anything, but it's set to officer for now)
-    await client.query('UPDATE memberships SET role = $1 WHERE user_id = $2 AND club_id = $3', ['officer', club.president_id, club_id]);
+    await client.query('UPDATE memberships SET role = $1 WHERE user_id = $2 AND club_id = $3', ['member', club.president_id, club_id]);
 
     // update the new president's role to president
     await client.query('UPDATE memberships SET role = $1 WHERE user_id = $2 AND club_id = $3', ['president', new_id, club_id]);
