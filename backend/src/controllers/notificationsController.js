@@ -13,7 +13,8 @@ async function unreadCount(userId) {
 }
 
 // GET /notifications?unread=true&limit=&offset= → { notifications, unread_count, limit, offset, has_more }
-// newest first; post_kind tells the app whether the linked post still exists
+// newest first; post_kind tells the app whether the linked post still exists;
+// club_id / event_id / announcement_id are null when not about one (or it was deleted), club_name with club_id
 async function listNotifications(req, res) {
   const limit = req.query.limit === undefined ? 30 : Number(req.query.limit);
   const offset = req.query.offset === undefined ? 0 : Number(req.query.offset);
@@ -33,6 +34,8 @@ async function listNotifications(req, res) {
       pool.query(
         `SELECT n.notification_id::int AS notification_id, n.type, n.title, n.message, n.sent_at, n.is_read,
                 n.post_id::int AS post_id, n.engagement_id::int AS engagement_id, p.kind AS post_kind,
+                n.club_id::int AS club_id, c.name AS club_name,
+                n.event_id::int AS event_id, n.announcement_id::int AS announcement_id,
                 CASE WHEN a.user_id IS NULL THEN NULL ELSE json_build_object(
                   'user_id', a.user_id::int, 'username', a.username,
                   'first_name', a.first_name, 'last_name', a.last_name
@@ -40,6 +43,7 @@ async function listNotifications(req, res) {
          FROM notifications n
          LEFT JOIN users a ON a.user_id = n.actor_user_id
          LEFT JOIN skill_posts p ON p.post_id = n.post_id
+         LEFT JOIN clubs c ON c.club_id = n.club_id
          WHERE n.user_id = $1 ${onlyUnread ? 'AND NOT n.is_read' : ''}
          ORDER BY n.sent_at DESC, n.notification_id DESC
          LIMIT $2 OFFSET $3`,
