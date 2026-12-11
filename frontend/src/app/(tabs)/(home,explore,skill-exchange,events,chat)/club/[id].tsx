@@ -108,14 +108,17 @@ export default function ClubScreen() {
               router.push({
                 pathname: "/club-announcements",
                 params: {
-                  clubId: club.club_id,
+                  clubId: String(club.club_id),
+                  name: club.name,
                 },
               })
             }
+            accessibilityRole="button"
+            accessibilityLabel={`Club Announcements: updates and info from ${club.name}`}
           >
             <View>
               <Text style={styles.announcementButtonTitle}>Club Announcements</Text>
-              <Text style={styles.announcementButtonText}> View updated and info the club</Text>
+              <Text style={styles.announcementButtonText}>View updates and info from the club</Text>
             </View>
 
             <Text style={styles.arrow}>›</Text>

@@ -404,6 +404,51 @@ export const clubMessagesApi = {
     apiRequest<SentClubMessage>(`/clubs/${clubId}/messages`, { method: 'POST', body: { content }, token }),
 };
 
+//------Club Announcements--------
+// anyone can read a club's announcements. the server lets officers, presidents and admins post / edit / delete,
+// but the app only shows those tools to the club's president (the group's choice; see club-announcements.tsx).
+
+/** One announcement, from GET /clubs/:id/announcements (poster's name included; null if their account was deleted). */
+export type Announcement = {
+  announcement_id: number;
+  user_id: number;
+  club_id: number;
+  title: string;
+  content: string;
+  sent_at: string; // ISO timestamp; editing doesn't change it
+  username: string | null;
+  first_name: string | null;
+  last_name: string | null;
+};
+
+/** What POST and PUT send back: the saved announcement, without the poster's name. */
+export type SavedAnnouncement = Omit<Announcement, 'username' | 'first_name' | 'last_name'>;
+
+export type AnnouncementInput = { title: string; content: string };
+
+/** Same caps the backend checks (TITLE_MAX / CONTENT_MAX in clubsController.js). */
+export const ANNOUNCEMENT_TITLE_MAX = 200;
+export const ANNOUNCEMENT_CONTENT_MAX = 5000;
+
+export const announcementsApi = {
+  /** The club's announcements, newest first. No sign-in needed. */
+  list: (clubId: number) => apiRequest<Announcement[]>(`/clubs/${clubId}/announcements`),
+
+  /** Posts as the signed-in user (the server takes the poster from the token). */
+  create: (token: string, clubId: number, body: AnnouncementInput) =>
+    apiRequest<SavedAnnouncement>(`/clubs/${clubId}/announcements`, { method: 'POST', body, token }),
+
+  /** Replaces the title and message (send both). */
+  update: (token: string, clubId: number, announcementId: number, body: AnnouncementInput) =>
+    apiRequest<SavedAnnouncement>(`/clubs/${clubId}/announcements/${announcementId}`, { method: 'PUT', body, token }),
+
+  remove: (token: string, clubId: number, announcementId: number) =>
+    apiRequest<{ message: string; announcement_id: number }>(`/clubs/${clubId}/announcements/${announcementId}`, {
+      method: 'DELETE',
+      token,
+    }),
+};
+
 //------Club Requests--------
 // a student asks the admin for a new club; an admin approves or rejects it
 

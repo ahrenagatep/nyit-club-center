@@ -146,6 +146,8 @@ export const LightColors = {
   onDanger: '#FFFFFF',
   /** The pale red "Delete this post?" box. */
   dangerBackground: '#FDECEA',
+  /** Club Announcements: the red "Delete" link on announcement cards (plain text on the page, not a button). */
+  dangerAnnouncements: '#B42318',
 
   // ---------- Status badges ----------
   /** Green badge text: OPEN, AVAILABLE, AGREED, Offering. */
@@ -316,6 +318,7 @@ export const DarkColors: ThemeColors = {
   danger: '#E12C1E',
   onDanger: '#FFFFFF',
   dangerBackground: '#2A171B',
+  dangerAnnouncements: '#F0746A', // `danger` (#E12C1E) is a button fill for white text; as plain text on the near-black page it's only 4.3:1
 
   // ---------- Status badges ----------
   success: '#9CEEC5',
@@ -446,6 +449,7 @@ export const NyitColors: ThemeColors = {
   danger: '#FF8F87',
   onDanger: '#22346E',
   dangerBackground: '#FFE1DE',
+  dangerAnnouncements: '#FF8F87',
 
   // ---------- Status badges ----------
   success: '#11633A',
@@ -575,6 +579,7 @@ export const CosmoColors: ThemeColors = {
   danger: '#FF9AB0',
   onDanger: '#350157',
   dangerBackground: '#FFE0E7',
+  dangerAnnouncements: '#FF9AB0',
 
   // ---------- Status badges ----------
   success: '#11633A',
