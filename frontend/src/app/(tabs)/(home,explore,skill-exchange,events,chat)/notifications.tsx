@@ -2,12 +2,14 @@ import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 
+import { openAnnouncements } from '@/components/announcement-preview';
 import { AppIcon, type IconName } from '@/components/app-icon';
-import { EmptyState } from '@/components/club-cards';
+import { EmptyState, openEvent } from '@/components/club-cards';
 import { openSkillEngagement } from '@/components/skill-cards';
 import { ScreenHeader } from '@/components/screen-header';
 import type { ThemeColors } from '@/constants/theme';
 import { ApiError, notificationsApi, type AppNotification, type NotificationType } from '@/lib/api';
+import { notificationTarget } from '@/lib/notification-links';
 import { formatPostDate, timeAgo } from '@/lib/skill-dates';
 import { useAuth } from '@/state/auth';
 import { useNotifications } from '@/state/notifications';
@@ -27,10 +29,10 @@ const ICONS: Partial<Record<NotificationType, IconName>> = {
   skill_declined: 'mail',
   skill_cancelled: 'warning',
   skill_kudos_request: 'star',
+  event_new: 'calendar',
+  event_changed: 'clock',
+  event_cancelled: 'no-entry',
 };
-
-// comments and replies open the post scrolled to its comments
-const OPENS_COMMENTS: NotificationType[] = ['skill_comment', 'skill_reply'];
 
 function errorMessage(error: unknown): string {
   if (error instanceof ApiError) {
@@ -105,18 +107,16 @@ export default function NotificationsScreen() {
 
   const open = (notification: AppNotification) => {
     markRead(notification);
-    // interest, accepted, declined, cancelled, Kudos asked/given: open the agreement
-    if (notification.engagement_id) {
-      openSkillEngagement(notification.engagement_id);
-    } else if (notification.post_id && notification.post_kind) {
+    const target = notificationTarget(notification);
+    if (target.kind === 'engagement') openSkillEngagement(target.engagementId);
+    else if (target.kind === 'post') {
       router.push({
         pathname: '/skill-exchange/[id]',
-        params: {
-          id: String(notification.post_id),
-          ...(OPENS_COMMENTS.includes(notification.type) && { focus: 'comments' }),
-        },
+        params: { id: String(target.postId), ...(target.focusComments && { focus: 'comments' }) },
       });
-    }
+    } else if (target.kind === 'event') openEvent(target.eventId);
+    else if (target.kind === 'announcements') openAnnouncements(target.clubId, target.clubName);
+    // 'none': marking it read is all a tap does
   };
 
   const markAllRead = async () => {
@@ -150,7 +150,7 @@ export default function NotificationsScreen() {
       }>
       <ScreenHeader
         title="Notifications"
-        subtitle={unreadCount ? `${unreadCount} unread` : 'Comments, replies, and updates'}
+        subtitle={unreadCount ? `${unreadCount} unread` : 'Club news, comments, and updates'}
       />
 
       {unreadCount > 0 && !loading && !error && (
@@ -195,9 +195,10 @@ export default function NotificationsScreen() {
           <>
             {items.map((notification) => {
               const unread = !notification.is_read;
-              const linked = Boolean(notification.engagement_id || (notification.post_id && notification.post_kind));
-              const gone = !linked && notification.type.startsWith('skill_');
-              const label = `${unread ? 'Unread. ' : ''}${notification.title}. ${notification.message}. ${formatPostDate(notification.sent_at)}${gone ? '. This post was deleted' : ''}`;
+              const target = notificationTarget(notification);
+              const linked = target.kind !== 'none';
+              const gone = target.kind === 'none' ? target.goneText : null;
+              const label = `${unread ? 'Unread. ' : ''}${notification.title}. ${notification.message}. ${formatPostDate(notification.sent_at)}${gone ? `. ${gone}` : ''}`;
 
               return (
                 <Pressable
@@ -214,7 +215,7 @@ export default function NotificationsScreen() {
                       <Text style={styles.date}>{timeAgo(notification.sent_at)}</Text>
                     </View>
                     <Text style={styles.message}>{notification.message}</Text>
-                    {gone ? <Text style={styles.gone}>This post was deleted.</Text> : null}
+                    {gone ? <Text style={styles.gone}>{gone}</Text> : null}
                   </View>
                   {unread ? <View style={styles.dot} /> : linked ? (
                     <Text style={styles.chevron} importantForAccessibility="no">

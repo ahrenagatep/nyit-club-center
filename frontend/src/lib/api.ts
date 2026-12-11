@@ -702,7 +702,10 @@ export type NotificationType =
   | 'skill_accepted'
   | 'skill_declined'
   | 'skill_cancelled'
-  | 'skill_kudos_request';
+  | 'skill_kudos_request'
+  | 'event_new'
+  | 'event_changed'
+  | 'event_cancelled';
 
 export type AppNotification = {
   notification_id: number;
@@ -716,6 +719,13 @@ export type AppNotification = {
   /** null when the linked post no longer exists. */
   post_kind: SkillKind | null;
   engagement_id: number | null;
+  /** The club it's about (events, announcements); null otherwise or if the club was deleted. */
+  club_id: number | null;
+  club_name: string | null;
+  /** null for a cancelled event, or once the event is deleted. */
+  event_id: number | null;
+  /** null once the announcement is deleted (club_id still opens the club's list). */
+  announcement_id: number | null;
   actor: Pick<SkillAuthor, 'user_id' | 'username' | 'first_name' | 'last_name'> | null;
 };
 
