@@ -35,6 +35,11 @@ function openChat(userId: number, name: string) {
   router.replace({ pathname: '/dm-chat', params: { userId: String(userId), name } });
 }
 
+// push (not replace) so Back from their profile returns to these search results
+function openProfile(userId: number) {
+  router.push({ pathname: '/user/[id]', params: { id: String(userId) } });
+}
+
 export default function NewMessageScreen() {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
@@ -208,10 +213,11 @@ export default function NewMessageScreen() {
             const detail = [`@${p.username}`, p.major, p.school_year].filter(Boolean).join(' · ');
             return (
               <View key={`user-${p.user_id}`} style={styles.row}>
+                {/* the photo also opens the profile (same as before); hidden from screen readers since the Profile button does the same */}
                 <Pressable
-                  onPress={() => router.push({ pathname: '/user/[id]', params: { id: String(p.user_id) } })}
-                  accessibilityRole="button"
-                  accessibilityLabel={`View ${name}'s profile`}>
+                  onPress={() => openProfile(p.user_id)}
+                  accessible={false}
+                  importantForAccessibility="no-hide-descendants">
                   <ChatAvatar name={name} imageUrl={p.profile_image} size={44} />
                 </Pressable>
                 <Pressable
@@ -227,6 +233,26 @@ export default function NewMessageScreen() {
                     {detail}
                   </Text>
                 </Pressable>
+
+                {/* the two buttons the group planned: start a chat, or look at their profile first */}
+                <View style={styles.actions}>
+                  <Pressable
+                    onPress={() => openChat(p.user_id, name)}
+                    hitSlop={6}
+                    style={({ pressed }) => [styles.chatButton, pressed && styles.pressed]}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Chat with ${name}`}>
+                    <Text style={styles.chatButtonText}>Chat</Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => openProfile(p.user_id)}
+                    hitSlop={6}
+                    style={({ pressed }) => [styles.profileButton, pressed && styles.pressed]}
+                    accessibilityRole="button"
+                    accessibilityLabel={`View ${name}'s profile`}>
+                    <Text style={styles.profileButtonText}>Profile</Text>
+                  </Pressable>
+                </View>
               </View>
             );
           })
@@ -317,6 +343,39 @@ const createStyles = (colors: ThemeColors) =>
       fontSize: 15,
       lineHeight: 21,
       marginBottom: 12,
+    },
+    // Chat / Profile buttons on People rows
+    actions: {
+      flexDirection: 'row',
+      gap: 8,
+      marginLeft: 10,
+    },
+    chatButton: {
+      minHeight: 36,
+      paddingHorizontal: 14,
+      borderRadius: 18,
+      backgroundColor: colors.primary,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    chatButtonText: {
+      color: colors.onPrimary,
+      fontSize: 14,
+      fontWeight: '700',
+    },
+    profileButton: {
+      minHeight: 36,
+      paddingHorizontal: 14,
+      borderRadius: 18,
+      borderWidth: 1,
+      borderColor: colors.borderStrong,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    profileButtonText: {
+      color: colors.textAccent,
+      fontSize: 14,
+      fontWeight: '700',
     },
     spinner: {
       paddingVertical: 16,
