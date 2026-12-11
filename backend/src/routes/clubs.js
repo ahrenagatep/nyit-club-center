@@ -18,7 +18,7 @@ router.delete('/requests/:requestId', requireAuth, requireProfile, requireRole('
 // anyone can browse/search/create clubs
 router.get('/', listClubs);     // returns array of clubs in json
 router.get('/:id', getClub);    // returns specific club by ID
-router.post('/', requireAuth, createClub);   // creates new club + returns new object with status 201 (successfully created)
+router.post('/', requireAuth, requireRole('admin'), createClub);   // admin only - creates new club + returns new object with status 201 (successfully created)
 
 // anyone can join/leave clubs
 router.post('/:id/join', requireAuth, joinClub);

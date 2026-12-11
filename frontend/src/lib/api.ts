@@ -411,12 +411,11 @@ export type ClubRequestInput = { name: string; description: string; category: st
 
 // One club request, plus who asked. 
 export type ApiClubRequest = {
-  club_id: number;
+  request_id: number;
+  requester_id: number;
   name: string;
   description: string;
   category: string | null;
-  status: 'pending' | 'approved' | 'rejected';
-  rejection_reason: string | null;
   created_at: string;
   requester_first_name: string | null;
   requester_last_name: string | null;
@@ -427,7 +426,7 @@ export type ApiClubRequest = {
 export const clubRequestsApi = {
   //sends the club to an admin for approval
   create: (token: string, body: ClubRequestInput) =>
-    apiRequest<{ club_id: number; name: string; status?: string }>('/clubs', {
+    apiRequest<{ request_id: number; name: string }>('/clubs/requests', {
       method: 'POST',
       token,
       body,
@@ -438,10 +437,10 @@ export const clubRequestsApi = {
   pending: (token: string) => apiRequest<ApiClubRequest[]>('/clubs/requests', { token }),
   // The club goes live and the student becomes president. 
   approve: (id: number, token: string) =>
-    apiRequest<unknown>(`/clubs/${id}/approve`, { method: 'POST', token }),
+    apiRequest<unknown>(`/clubs/requests/${id}/approve`, { method: 'POST', token }),
   // The student sees the reason and can try again. 
-  reject: (id: number, token: string, reason: string) =>
-    apiRequest<unknown>(`/clubs/${id}/reject`, { method: 'POST', token, body: { reason } }),
+  reject: (id: number, token: string, reason?: string) =>
+    apiRequest<unknown>(`/clubs/requests/${id}`, { method: 'DELETE', token, body: reason ? { reason } : undefined }),
 };
 
 export const membershipsApi = {

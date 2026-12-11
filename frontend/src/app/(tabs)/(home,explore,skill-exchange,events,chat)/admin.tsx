@@ -55,7 +55,7 @@ export default function AdminScreen() {
         }, [session, isAdmin]),
     );
     //request leaves list after aproving or rejecting
-    const removeFromList = (id: number) => setRequests((list) => list.filter((r) => r.club_id !== id));
+    const removeFromList = (id: number) => setRequests((list) => list.filter((r) => r.request_id !== id));
     const approve = async (id: number) => {
         if (!session || busyId !== null)
             return;
@@ -127,11 +127,11 @@ export default function AdminScreen() {
                 ) : (
                     // one card per waiting request, oldest first
                     requests.map((request) => {
-                        const busy = busyId === request.club_id;
-                        const rejecting = rejectingId === request.club_id;
+                        const busy = busyId === request.request_id;
+                        const rejecting = rejectingId === request.request_id;
 
                         return (
-                            <View key={request.club_id} style={styles.card}>
+                            <View key={request.request_id} style={styles.card}>
                                 <Text style={styles.cardTitle}>{request.name}</Text>
                                 <Text style={styles.cardText}>
                                     {request.category} · requested by {requesterName(request)} on {formatDate(request.created_at)}
@@ -171,7 +171,7 @@ export default function AdminScreen() {
                                             </Pressable>
                                             <Pressable
                                                 style={({ pressed }) => [styles.dangerButton, pressed && styles.pressed]}
-                                                onPress={() => reject(request.club_id)}
+                                                onPress={() => reject(request.request_id)}
                                                 disabled={busy}
                                                 accessibilityRole="button"
                                             >
@@ -189,7 +189,7 @@ export default function AdminScreen() {
                                         <Pressable
                                             style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}
                                             onPress={() => {
-                                                setRejectingId(request.club_id);
+                                                setRejectingId(request.request_id);
                                                 setReason("");
                                             }}
                                             disabled={busy}
@@ -199,7 +199,7 @@ export default function AdminScreen() {
                                         </Pressable>
                                         <Pressable
                                             style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}
-                                            onPress={() => approve(request.club_id)}
+                                            onPress={() => approve(request.request_id)}
                                             disabled={busy}
                                             accessibilityRole="button"
                                         >
