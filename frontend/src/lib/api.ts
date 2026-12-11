@@ -380,6 +380,8 @@ export const clubsApi = {
     apiRequest<unknown>(`/clubs/${id}/join`, { method: 'DELETE', token }),
   listMembers: (id: number, token: string) =>
     apiRequest<{ members: ClubMember[] }>(`/clubs/${id}/members`, { token }),
+  transfer: (id: number, newPresidentId: number, token: string) =>
+    apiRequest<{ message: string }>(`/clubs/${id}/transfer`, { method: 'POST', body: { new_president_id: newPresidentId }, token }),
   //admin only: can delete a club
   remove: (id: number, token: string) =>
     apiRequest<unknown>(`/clubs/${id}`, { method: 'DELETE', token}),

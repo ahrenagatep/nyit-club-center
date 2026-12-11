@@ -22,7 +22,7 @@ export default function ClubScreen() {
   const cardStyles = useThemedStyles(createCardStyles);
   const { id } = useLocalSearchParams<{ id: string }>();
   const { club, loading, error } = useClub(Number(id));
-  const { isJoined, toggleJoin, refreshMemberships } = useAppState();
+    const { isJoined, toggleJoin, refreshMemberships, myClubs } = useAppState();
   // this club's upcoming events; called up here because hooks can't come after the early returns below
   const clubEvents = useEvents({ club_id: Number(id) });
 
@@ -35,6 +35,13 @@ export default function ClubScreen() {
   const joinedNow = isJoined(Number(id)); // reload the list after joining or leaving
   const [showAllMembers, setShowAllMembers] = useState(false);
 
+  const [transferTarget, setTransferTarget] = useState<number | null>(null); // member being asked "make president?"
+  const [transferring, setTransferring] = useState(false);
+  const [transferError, setTransferError] = useState('');
+  const [membersReload, setMembersReload] = useState(0); // bump to reload the list
+  const myRole = myClubs.find((c) => c.club_id === Number(id))?.role;
+  const canTransfer = myRole === 'president' || isAdmin;
+
   useEffect(() => {
     if (!session) return;
     clubsApi
@@ -44,7 +51,23 @@ export default function ClubScreen() {
         setMembersError('');
       })
       .catch(() => setMembersError("Couldn't load members."));
-  }, [id, session, joinedNow]);
+  }, [id, session, joinedNow, membersReload]);
+
+  async function transferTo(newPresidentId: number) {
+    if (!session || transferring) return;
+    setTransferring(true);
+    setTransferError('');
+    try {
+      await clubsApi.transfer(Number(id), newPresidentId, session.access_token);
+      setTransferTarget(null);
+      await refreshMemberships(); // role becomes member
+      setMembersReload((n) => n + 1); // reload list
+    } catch (e) {
+      setTransferError(e instanceof Error ? e.message : "Couldn't transfer presidency. Please try again.");
+    } finally {
+      setTransferring(false);
+    }
+  }
 
   if (loading) {
     return (
@@ -154,21 +177,53 @@ export default function ClubScreen() {
         </Text>
       )}
       {membersError ? <Text style={styles.body}>{membersError}</Text> : null}
-      {(showAllMembers ? members : members.slice(0, 5)).map((m) => {
+            {(showAllMembers ? members : members.slice(0, 5)).map((m) => {
         const name = [m.first_name, m.last_name].filter(Boolean).join(' ') || m.username;
+        const confirming = transferTarget === m.user_id;
         return (
-          <Pressable
-            key={m.user_id}
-            onPress={() => router.push({ pathname: '/user/[id]', params: { id: String(m.user_id) } })}
-            style={({ pressed }) => [styles.memberRow, pressed && styles.pressed]}
-            accessibilityRole="button"
-            accessibilityLabel={`${name}, ${m.role === 'president' ? 'president' : 'member'}. View profile`}>
-            <ChatAvatar name={name} imageUrl={m.profile_image} size={40} />
-            <View style={styles.memberText}>
-              <Text style={styles.memberName}>{name}</Text>
-              <Text style={styles.memberRole}>{m.role === 'president' ? 'President' : 'Member'}</Text>
+          <View key={m.user_id}>
+            <View style={styles.memberRow}>
+              <Pressable
+                onPress={() => router.push({ pathname: '/user/[id]', params: { id: String(m.user_id) } })}
+                style={({ pressed }) => [styles.memberMain, pressed && styles.pressed]}
+                accessibilityRole="button"
+                accessibilityLabel={`${name}, ${m.role === 'president' ? 'president' : 'member'}. View profile`}>
+                <ChatAvatar name={name} imageUrl={m.profile_image} size={40} />
+                <View style={styles.memberText}>
+                  <Text style={styles.memberName}>{name}</Text>
+                  <Text style={styles.memberRole}>{m.role === 'president' ? 'President' : 'Member'}</Text>
+                </View>
+              </Pressable>
+              {canTransfer && m.role !== 'president' && !confirming && (
+                <Pressable
+                  onPress={() => {
+                    setTransferError('');
+                    setTransferTarget(m.user_id);
+                  }}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Make ${name} the president`}>
+                  <Text style={styles.transferLink}>Make president</Text>
+                </Pressable>
+              )}
             </View>
-          </Pressable>
+            {confirming && (
+              <View style={styles.transferConfirm}>
+                <Text style={styles.transferConfirmText}>
+                  Make {name} the president? The current president becomes a regular member.
+                </Text>
+                {transferError ? <Text style={styles.transferError}>{transferError}</Text> : null}
+                <View style={styles.transferButtons}>
+                  <Pressable onPress={() => setTransferTarget(null)} disabled={transferring} accessibilityRole="button">
+                    <Text style={styles.transferCancelText}>Cancel</Text>
+                  </Pressable>
+                  <Pressable onPress={() => transferTo(m.user_id)} disabled={transferring} accessibilityRole="button">
+                    <Text style={styles.transferConfirmButtonText}>{transferring ? 'Transferring…' : 'Transfer'}</Text>
+                  </Pressable>
+                </View>
+              </View>
+            )}
+          </View>
         );
       })}
       {members.length > 5 && (
@@ -322,5 +377,12 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontSize: 17,
     fontWeight: 'bold',
   },
-
+  memberMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  transferLink: { color: colors.textAccent, fontSize: 14, fontWeight: '600' },
+  transferConfirm: { marginHorizontal: 20, paddingVertical: 10, gap: 10 },
+  transferConfirmText: { color: colors.text, fontSize: 15, lineHeight: 22 },
+  transferError: { color: colors.error, fontSize: 14 },
+  transferButtons: { flexDirection: 'row', gap: 20 },
+  transferCancelText: { color: colors.textMuted, fontSize: 15, fontWeight: '600' },
+  transferConfirmButtonText: { color: colors.error, fontSize: 15, fontWeight: '700' },
 });
