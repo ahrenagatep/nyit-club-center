@@ -9,6 +9,7 @@ import {
   ScrollView,
   ActivityIndicator,
 } from "react-native";
+import { Image } from "expo-image";
 
 import { router } from "expo-router";
 
@@ -142,7 +143,7 @@ export default function SignUpScreen() {
       {/* Header */}
       <View style={styles.header}>
         <View style={styles.logoBox}>
-          <AppIcon name="grad-cap" size={38} />
+          <Image source={require('@/assets/images/logo.svg')} style={{ width: 56, height: 56, borderRadius: 14 }} />
         </View>
 
         <Text style={styles.appTitle}>NYIT Campus</Text>

@@ -16,24 +16,20 @@ import { EmptyState, EventCard, openClub } from "@/components/club-cards";
 import type { ThemeColors } from "@/constants/theme";
 import {
   CATEGORIES,
-  TRENDING_CLUB_IDS,
-  getClubById,
   isCategory,
   searchClubs,
-  type Club,
-} from "@/data/mock-data";
-
-import { useClubs } from "@/lib/clubs";
+  trendingClubs,
+  useClubs,
+} from "@/lib/clubs";
 import { useEvents } from "@/lib/events";
 import { useAppState } from "@/state/app-state";
 import { useTheme, useThemedStyles } from "@/state/theme";
 
-type SortOption = "name" | "members" | "rating";
+type SortOption = "name" | "members";
 
 const SORT_LABELS: Record<SortOption, string> = {
   name: "Name (A–Z)",
   members: "Most members",
-  rating: "Top rated",
 };
 
 /**
@@ -58,7 +54,7 @@ export default function ExploreScreen() {
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<SortOption>("name");
   const [showFilters, setShowFilters] = useState(false);
-  const { isJoined, toggleJoin, joinedClubIds, myClubs } = useAppState();
+  const { isJoined, toggleJoin, myClubs, memberCount } = useAppState();
 
 // clubs for the Discover list fetched from the backend (GET /clubs) 
 const { clubs, loading, error } = useClubs();
@@ -87,20 +83,19 @@ const { clubs, loading, error } = useClubs();
   const browsing = query === "" && category === null;
 
   const yourClubs = myClubs;
-  const trendingClubs = TRENDING_CLUB_IDS.map(getClubById).filter(
-    (club): club is Club => club !== undefined,
+  // the clubs with the most members (lib/clubs.ts trendingClubs)
+  const trending = useMemo(
+    () => trendingClubs(clubs, memberCount),
+    [clubs, memberCount],
   );
 
   const discoverClubs = useMemo(() => {
     const results = [...searchClubs(query, category, clubs)];
     if (sort === "members") {
-      return results.sort((a, b) => b.member_count - a.member_count);
-    }
-    if (sort === "rating") {
-      return results.sort((a, b) => b.rating - a.rating);
+      return results.sort((a, b) => memberCount(b) - memberCount(a));
     }
     return results.sort((a, b) => a.name.localeCompare(b.name));
-  }, [query, category, sort, clubs]);
+  }, [query, category, sort, clubs, memberCount]);
 
   // Upcoming events whose title or host club matches the search text; the chip filters by the event's category.
   const matchingEvents = useMemo(() => {
@@ -119,9 +114,9 @@ const { clubs, loading, error } = useClubs();
     router.setParams({ category: next ?? undefined });
   };
 
-  // Trending → "See all": rank every club by rating and jump to the list.
+  // Trending → "See all": rank every club by members (same as Trending) and jump to the list.
   const showAllTrending = () => {
-    setSort("rating");
+    setSort("members");
     scrollRef.current?.scrollTo({ y: discoverY.current, animated: true });
   };
 
@@ -270,7 +265,7 @@ const { clubs, loading, error } = useClubs();
               contentContainerStyle={styles.horizontalCards}
             >
               {yourClubs.map((club) => {
-                const members = club.member_count;
+                const members = memberCount(club);
                 return (
                   <Pressable
                     key={club.club_id}
@@ -307,43 +302,52 @@ const { clubs, loading, error } = useClubs();
               style={styles.linkButton}
               hitSlop={8}
               accessibilityRole="link"
-              accessibilityLabel="See all clubs, top rated first"
+              accessibilityLabel="See all clubs, most members first"
             >
               <Text style={styles.sectionLink}>See all ›</Text>
             </Pressable>
           </View>
 
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={Platform.OS === "web"}
-            contentContainerStyle={styles.horizontalCards}
-          >
-            {trendingClubs.map((club) => {
-              const members = club.member_count;
-              return (
-                <Pressable
-                  key={club.club_id}
-                  onPress={() => openClub(club.club_id)}
-                  style={({ pressed }) => [
-                    styles.trendingCard,
-                    pressed && styles.pressed,
-                  ]}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${club.name}, rated ${club.rating}, ${members} members`}
-                  accessibilityHint="Opens the club page"
-                >
-                  <AppIcon name={club.icon} size={38} style={styles.clubIcon} />
-                  <Text style={styles.trendingName}>{club.name}</Text>
-                  <Text style={styles.clubDescription} numberOfLines={3}>
-                    {club.description}
-                  </Text>
-                  <IconText icon="star" size={15} style={styles.trendingInfoRow} textStyle={styles.trendingInfo}>
-                    {club.rating.toFixed(1)}  •  {members} members
-                  </IconText>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
+          {loading ? (
+            <Text style={styles.emptyRowText}>Loading clubs...</Text>
+          ) : error ? (
+            // the full error shows under Discover Clubs below
+            <Text style={styles.emptyRowText}>Couldn't load clubs.</Text>
+          ) : trending.length === 0 ? (
+            <Text style={styles.emptyRowText}>No clubs yet.</Text>
+          ) : (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={Platform.OS === "web"}
+              contentContainerStyle={styles.horizontalCards}
+            >
+              {trending.map((club) => {
+                const members = memberCount(club);
+                return (
+                  <Pressable
+                    key={club.club_id}
+                    onPress={() => openClub(club.club_id)}
+                    style={({ pressed }) => [
+                      styles.trendingCard,
+                      pressed && styles.pressed,
+                    ]}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${club.name}, ${members} members, ${club.category}`}
+                    accessibilityHint="Opens the club page"
+                  >
+                    <AppIcon name={club.icon} size={38} style={styles.clubIcon} />
+                    <Text style={styles.trendingName}>{club.name}</Text>
+                    <Text style={styles.clubDescription} numberOfLines={3}>
+                      {club.description}
+                    </Text>
+                    <IconText icon="people" size={15} style={styles.trendingInfoRow} textStyle={styles.trendingInfo}>
+                      {members} members
+                    </IconText>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          )}
         </>
       )}
 
@@ -380,14 +384,14 @@ const { clubs, loading, error } = useClubs();
       ) : (
         discoverClubs.map((club) => {
           const joined = isJoined(club.club_id);
-          const members = club.member_count;
+          const members = memberCount(club);
 
           return (
             <View key={club.club_id} style={styles.largeClubCard}>
               <View
                 style={styles.clubTopRow}
                 accessible
-                accessibilityLabel={`${club.name}. ${club.description} ${members} members, rated ${club.rating}, ${club.category}`} // club rating will be 0 because backend has no club ratings... as of now
+                accessibilityLabel={`${club.name}. ${club.description} ${members} members, ${club.category}`}
               >
                 <View style={styles.largeEmojiBox}>
                   <AppIcon name={club.icon} size={36} />
@@ -399,9 +403,6 @@ const { clubs, loading, error } = useClubs();
 
                   <View style={styles.clubStats}>
                     <IconText icon="people" size={15} gap={5} textStyle={styles.statText}>{members} members</IconText>
-                    <IconText icon="star" size={15} gap={5} textStyle={styles.statText}>
-                      {club.rating.toFixed(1)}
-                    </IconText>
                   </View>
 
                   <View style={styles.tag}>

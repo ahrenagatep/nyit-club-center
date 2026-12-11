@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import {
   View,
   Text,
@@ -22,12 +22,11 @@ import {
 import type { ThemeColors } from "@/constants/theme";
 import {
   CATEGORIES,
-  CURRENT_USER,
-  getMembershipRoleLabel,
+  recommendedClubs,
+  roleLabel,
+  useClubs,
   type Category,
-} from "@/data/mock-data";
-
-import { useClubs } from "@/lib/clubs";
+} from "@/lib/clubs";
 import { useEvents } from "@/lib/events";
 
 import { useAppState } from "@/state/app-state";
@@ -48,12 +47,21 @@ export default function HomeScreen() {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
   const [search, setSearch] = useState("");
-  const { myClubs } = useAppState();
+  const { myClubs, joinedClubIds, memberCount } = useAppState();
   const { user } = useAuth();
 
-  // backend has no recommendations yet, so just show the first 3 clubs for now
+  // clubs you haven't joined, ones like your clubs' categories first (lib/clubs.ts recommendedClubs)
   const { clubs, loading, error } = useClubs();
-  const recommendedClubs = clubs.slice(0, 3);
+  const recommended = useMemo(
+    () =>
+      recommendedClubs(
+        clubs,
+        joinedClubIds,
+        myClubs.map((club) => club.category),
+        memberCount,
+      ),
+    [clubs, joinedClubIds, myClubs, memberCount],
+  );
 
   // the server returns upcoming events soonest first, so limit gives the next few
   const upcoming = useEvents({ limit: HOME_EVENT_LIMIT });
@@ -76,9 +84,10 @@ export default function HomeScreen() {
       {/* HEADER */}
       <View style={styles.header}>
         <View>
-          <Text style={styles.welcomeText}>Welcome Back,</Text>
+          <Text style={styles.welcomeText}>Welcome back,</Text>
           <Text style={styles.name} accessibilityRole="header">
-            {user?.first_name || CURRENT_USER.first_name}
+            {/* signed-in screens only, and first_name is required, so there's always a name */}
+            {user?.first_name}
           </Text>
         </View>
 
@@ -174,8 +183,11 @@ export default function HomeScreen() {
       >
         {loading && <Text style={styles.recommendedMessage}>Loading clubs...</Text>}
         {!loading && error && (<Text style={styles.recommendedMessage} accessibilityRole="alert">{error}</Text>)}
-        {recommendedClubs.map((club) => {
-          const members = club.member_count;
+        {!loading && !error && recommended.length === 0 && (
+          <Text style={styles.recommendedMessage}>No clubs yet.</Text>
+        )}
+        {recommended.map((club) => {
+          const members = memberCount(club);
           return (
             <Pressable
               key={club.club_id}
@@ -262,7 +274,7 @@ export default function HomeScreen() {
           <ClubRow
             key={club.club_id}
             club={club}
-            subtitle={getMembershipRoleLabel(club.club_id)}
+            subtitle={roleLabel(club.role)}
           />
         ))
       )}

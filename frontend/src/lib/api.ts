@@ -361,6 +361,16 @@ export type ApiMembership = ApiClub & {
   role: 'member' | 'officer' | 'president';
 };
 
+export type ClubMember = {
+  user_id: number;
+  username: string;
+  first_name: string | null;
+  last_name: string | null;
+  profile_image: string | null;
+  role: 'member' | 'officer' | 'president';
+  joined_at: string;
+};
+
 export const clubsApi = {
   list: () => apiRequest<ApiClub[]>('/clubs'),
   get: (id: number) => apiRequest<ApiClub>(`/clubs/${id}`),
@@ -368,6 +378,13 @@ export const clubsApi = {
     apiRequest<unknown>(`/clubs/${id}/join`, { method: 'POST', token }),
   leave: (id: number, token: string) =>
     apiRequest<unknown>(`/clubs/${id}/join`, { method: 'DELETE', token }),
+  listMembers: (id: number, token: string) =>
+    apiRequest<{ members: ClubMember[] }>(`/clubs/${id}/members`, { token }),
+  transfer: (id: number, newPresidentId: number, token: string) =>
+    apiRequest<{ message: string }>(`/clubs/${id}/transfer`, { method: 'POST', body: { new_president_id: newPresidentId }, token }),
+  //admin only: can delete a club
+  remove: (id: number, token: string) =>
+    apiRequest<unknown>(`/clubs/${id}`, { method: 'DELETE', token}),
 };
 
 //------Club Chat--------
@@ -404,51 +421,6 @@ export const clubMessagesApi = {
     apiRequest<SentClubMessage>(`/clubs/${clubId}/messages`, { method: 'POST', body: { content }, token }),
 };
 
-//------Club Announcements--------
-// anyone can read a club's announcements. the server lets officers, presidents and admins post / edit / delete,
-// but the app only shows those tools to the club's president (the group's choice; see club-announcements.tsx).
-
-/** One announcement, from GET /clubs/:id/announcements (poster's name included; null if their account was deleted). */
-export type Announcement = {
-  announcement_id: number;
-  user_id: number;
-  club_id: number;
-  title: string;
-  content: string;
-  sent_at: string; // ISO timestamp; editing doesn't change it
-  username: string | null;
-  first_name: string | null;
-  last_name: string | null;
-};
-
-/** What POST and PUT send back: the saved announcement, without the poster's name. */
-export type SavedAnnouncement = Omit<Announcement, 'username' | 'first_name' | 'last_name'>;
-
-export type AnnouncementInput = { title: string; content: string };
-
-/** Same caps the backend checks (TITLE_MAX / CONTENT_MAX in clubsController.js). */
-export const ANNOUNCEMENT_TITLE_MAX = 200;
-export const ANNOUNCEMENT_CONTENT_MAX = 5000;
-
-export const announcementsApi = {
-  /** The club's announcements, newest first. No sign-in needed. */
-  list: (clubId: number) => apiRequest<Announcement[]>(`/clubs/${clubId}/announcements`),
-
-  /** Posts as the signed-in user (the server takes the poster from the token). */
-  create: (token: string, clubId: number, body: AnnouncementInput) =>
-    apiRequest<SavedAnnouncement>(`/clubs/${clubId}/announcements`, { method: 'POST', body, token }),
-
-  /** Replaces the title and message (send both). */
-  update: (token: string, clubId: number, announcementId: number, body: AnnouncementInput) =>
-    apiRequest<SavedAnnouncement>(`/clubs/${clubId}/announcements/${announcementId}`, { method: 'PUT', body, token }),
-
-  remove: (token: string, clubId: number, announcementId: number) =>
-    apiRequest<{ message: string; announcement_id: number }>(`/clubs/${clubId}/announcements/${announcementId}`, {
-      method: 'DELETE',
-      token,
-    }),
-};
-
 //------Club Requests--------
 // a student asks the admin for a new club; an admin approves or rejects it
 
@@ -456,12 +428,11 @@ export type ClubRequestInput = { name: string; description: string; category: st
 
 // One club request, plus who asked. 
 export type ApiClubRequest = {
-  club_id: number;
+  request_id: number;
+  requester_id: number;
   name: string;
   description: string;
   category: string | null;
-  status: 'pending' | 'approved' | 'rejected';
-  rejection_reason: string | null;
   created_at: string;
   requester_first_name: string | null;
   requester_last_name: string | null;
@@ -472,7 +443,7 @@ export type ApiClubRequest = {
 export const clubRequestsApi = {
   //sends the club to an admin for approval
   create: (token: string, body: ClubRequestInput) =>
-    apiRequest<{ club_id: number; name: string; status?: string }>('/clubs', {
+    apiRequest<{ request_id: number; name: string }>('/clubs/requests', {
       method: 'POST',
       token,
       body,
@@ -483,10 +454,10 @@ export const clubRequestsApi = {
   pending: (token: string) => apiRequest<ApiClubRequest[]>('/clubs/requests', { token }),
   // The club goes live and the student becomes president. 
   approve: (id: number, token: string) =>
-    apiRequest<unknown>(`/clubs/${id}/approve`, { method: 'POST', token }),
+    apiRequest<unknown>(`/clubs/requests/${id}/approve`, { method: 'POST', token }),
   // The student sees the reason and can try again. 
-  reject: (id: number, token: string, reason: string) =>
-    apiRequest<unknown>(`/clubs/${id}/reject`, { method: 'POST', token, body: { reason } }),
+  reject: (id: number, token: string, reason?: string) =>
+    apiRequest<unknown>(`/clubs/requests/${id}`, { method: 'DELETE', token, body: reason ? { reason } : undefined }),
 };
 
 export const membershipsApi = {
@@ -914,4 +885,41 @@ export type DmConversation = {
   last_message: string;
   last_sent_at: string;
   last_from_me: boolean;
+};
+
+// ---------- Club announcements (/clubs/:id/announcements) ----------
+// Anson's routes (sql/015). Reading is public; posting/editing/deleting needs officer, president, or admin.
+
+export type ApiAnnouncement = {
+  announcement_id: number;
+  user_id: number;
+  club_id: number;
+  title: string; // <= 200 chars
+  content: string; // <= 5000 chars
+  sent_at: string; // ISO
+  // the poster's name: only on the list (create/update don't join users)
+  username?: string | null;
+  first_name?: string | null;
+  last_name?: string | null;
+};
+
+export type AnnouncementInput = { title: string; content: string };
+
+export const announcementsApi = {
+  /** the club's announcements, newest first (bare array, like GET /clubs) */
+  listForClub: (clubId: number) => apiRequest<ApiAnnouncement[]>(`/clubs/${clubId}/announcements`),
+  create: (clubId: number, input: AnnouncementInput, token: string) =>
+    apiRequest<ApiAnnouncement>(`/clubs/${clubId}/announcements`, { method: 'POST', body: input, token }),
+  /** PUT needs both title and content (the API replaces both) */
+  update: (clubId: number, announcementId: number, input: AnnouncementInput, token: string) =>
+    apiRequest<ApiAnnouncement>(`/clubs/${clubId}/announcements/${announcementId}`, {
+      method: 'PUT',
+      body: input,
+      token,
+    }),
+  remove: (clubId: number, announcementId: number, token: string) =>
+    apiRequest<{ message: string; announcement_id: number }>(
+      `/clubs/${clubId}/announcements/${announcementId}`,
+      { method: 'DELETE', token },
+    ),
 };

@@ -6,7 +6,7 @@
 const pool = require('../config/db');
 const { containsProfanity } = require('../utils/profanity');
 
-const CATEGORIES = ['Academic', 'Sports', 'Arts', 'Tech', 'Social']; // from mock-data.ts CATEGORIES
+const CATEGORIES = ['Academic', 'Sports', 'Arts', 'Tech', 'Social']; // same list as the app's CATEGORIES (frontend/src/lib/clubs.ts)
 
 function missingFields(body, fields) {
   return fields.filter((field) => {
@@ -83,6 +83,28 @@ async function getClub(req, res) {
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Failed to fetch club' });
+  }
+}
+
+async function listClubMembers(req, res) {
+  const clubId = Number(req.params.id);
+  if (!Number.isInteger(clubId) || clubId <= 0) {
+    return res.status(400).json({ error: 'Invalid club ID' });
+  }
+
+  try {
+    const result = await pool.query(
+      `SELECT u.user_id::int AS user_id, u.username, u.first_name, u.last_name, u.profile_image, m.role, m.joined_at
+       FROM memberships m
+       JOIN users u ON u.user_id = m.user_id
+       WHERE m.club_id = $1 AND m.status = 'active'
+       ORDER BY (m.role = 'president') DESC, u.first_name ASC, u.last_name ASC`,
+      [clubId]
+    );
+    res.json({ members: result.rows });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Failed to fetch club members' });
   }
 }
 
@@ -274,7 +296,7 @@ async function transferOwnership(req, res) {
     await client.query('UPDATE clubs SET president_id = $1 WHERE club_id = $2', [new_id, club_id]);
 
     // update the old president's role to officer (could be anything, but it's set to officer for now)
-    await client.query('UPDATE memberships SET role = $1 WHERE user_id = $2 AND club_id = $3', ['officer', club.president_id, club_id]);
+    await client.query('UPDATE memberships SET role = $1 WHERE user_id = $2 AND club_id = $3', ['member', club.president_id, club_id]);
 
     // update the new president's role to president
     await client.query('UPDATE memberships SET role = $1 WHERE user_id = $2 AND club_id = $3', ['president', new_id, club_id]);
@@ -726,4 +748,4 @@ async function denyClubRequest(req, res) {
 module.exports = { listClubs, getClub, createClub, updateClub, deleteClub, joinClub, leaveClub, transferOwnership,
   createAnnouncement, listAnnouncements, updateAnnouncement, deleteAnnouncement,
   sendClubMessage, listClubMessages,
-  submitClubRequest, listClubRequests, approveClubRequest, denyClubRequest };
+  submitClubRequest, listClubRequests, approveClubRequest, denyClubRequest, listClubMembers };

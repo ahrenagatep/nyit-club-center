@@ -1,461 +1,213 @@
-// Club Announcements: a club's announcements, newest first. open it like /club-announcements?clubId=3&name=Robotics%20Club
-// (from the Club Announcements button on a club's page).
-//
-// who can do what:
-//   - anyone who opens it can read (the server's GET is public; the club page only shows the button to members)
-//   - only the club's PRESIDENT sees "New announcement", Edit and Delete. the group decided officers aren't used
-//     anymore and admins shouldn't post. NOTE: the server itself still allows officers / admins (routes/clubs.js),
-//     so this is an app-only rule until the backend is changed.
-//
-// how it connects: this screen -> announcementsApi (lib/api.ts) -> GET/POST/PUT/DELETE /clubs/:id/announcements
-//   -> routes/clubs.js -> clubsController.js -> announcements table
-
-import { useCallback, useState } from "react";
+import React, { useState } from "react";
 import {
     ActivityIndicator,
-    Pressable,
-    RefreshControl,
+    View,
+    Text,
     ScrollView,
     StyleSheet,
-    Text,
-    TextInput,
-    View,
+    Pressable,
 } from "react-native";
-import { useFocusEffect, useLocalSearchParams } from "expo-router";
 
+import { router, useLocalSearchParams } from "expo-router";
 import { AppIcon } from "@/components/app-icon";
-import { EmptyState } from "@/components/club-cards";
 import { ScreenHeader } from "@/components/screen-header";
 import type { ThemeColors } from "@/constants/theme";
+import { announcementsApi, type ApiAnnouncement } from "@/lib/api";
 import {
-    ANNOUNCEMENT_CONTENT_MAX,
-    ANNOUNCEMENT_TITLE_MAX,
-    ApiError,
-    announcementsApi,
-    type Announcement,
-    type SavedAnnouncement,
-} from "@/lib/api";
-import { clubSenderName } from "@/lib/chat";
-import { useAppState } from "@/state/app-state";
+    announcementError,
+    formatAnnouncementDate,
+    parseId,
+    posterName,
+    useAnnouncements,
+    useCanManageAnnouncements,
+} from "@/lib/announcements";
 import { useAuth } from "@/state/auth";
 import { useTheme, useThemedStyles } from "@/state/theme";
-
-type Status = "loading" | "ready" | "notFound";
-
-// which form is open: none, the "new announcement" form at the top, or editing one card
-type Editor = null | { mode: "new" } | { mode: "edit"; id: number };
-
-function errorMessage(error: unknown): string {
-    if (error instanceof ApiError) {
-        if (error.status === 401) return "Your session has expired. Sign out and log in again.";
-        if (error.status === 403) return "Only the club's president can do this.";
-        return error.message; // the server's own msg, e.g. "title must be 200 characters or less"
-    }
-    return "Something went wrong. Please try again.";
-}
-
-// "Dec 10, 2026 at 3:42 PM" in the phone's time zone
-function formatAnnouncementDate(iso: string): string {
-    const sent = new Date(iso);
-    if (Number.isNaN(sent.getTime())) return "";
-    const day = sent.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-    const time = sent.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
-    return `${day} at ${time}`;
-}
 
 export default function ClubAnnouncementsScreen() {
     const styles = useThemedStyles(createStyles);
     const { colors } = useTheme();
-    const { session, user } = useAuth();
-    const { myClubs } = useAppState();
+    const { session } = useAuth();
+    //it gets club ID (and name, for the header) that was sent from the club page
+    const params = useLocalSearchParams<{ clubId: string; name?: string }>();
+    // null when the link's clubId is missing or not a number; we never send those to the API
+    const clubId = parseId(params.clubId);
+    const clubName = typeof params.name === "string" && params.name ? params.name : null;
 
-    //it gets club ID (and name) that was sent from the club page
-    const { clubId, name } = useLocalSearchParams<{ clubId?: string; name?: string }>();
-    const id = /^\d+$/.test(clubId ?? "") ? Number(clubId) : null; // only digits count as a club id
-    const myClub = myClubs.find((c) => c.club_id === id);
-    const clubName = name?.trim() || myClub?.name || "";
-    // the posting tools are for this club's president only (see the note at the top)
-    const isPresident = myClub?.role === "president";
+    const { announcements, loading, error, notFound, reload, removeLocal } = useAnnouncements(clubId);
+    const canManage = useCanManageAnnouncements(clubId);
 
-    const [announcements, setAnnouncements] = useState<Announcement[]>([]);
-    const [status, setStatus] = useState<Status>("loading");
-    const [loadError, setLoadError] = useState<string | null>(null);
-    const [refreshing, setRefreshing] = useState(false);
-
-    // the form (shared by "new" and "edit"; only one is open at a time)
-    const [editor, setEditor] = useState<Editor>(null);
-    const [title, setTitle] = useState("");
-    const [content, setContent] = useState("");
-    const [saving, setSaving] = useState(false);
-    const [formError, setFormError] = useState<string | null>(null);
-
-    // delete: which card is asking "are you sure?", and any error on that card
+    // inline delete confirm: which card is asking "Delete?", and which one is mid-delete
     const [confirmingId, setConfirmingId] = useState<number | null>(null);
-    const [deleting, setDeleting] = useState(false);
-    const [deleteError, setDeleteError] = useState<string | null>(null);
+    const [deletingId, setDeletingId] = useState<number | null>(null);
+    const [actionError, setActionError] = useState<{ id: number; message: string } | null>(null);
 
-    const load = useCallback(async () => {
-        if (id === null) return;
+    const openForm = (announcementId?: number) => {
+        if (clubId === null) return;
+        router.push({
+            pathname: "/club-announcement-form",
+            params: {
+                clubId: String(clubId),
+                ...(announcementId ? { announcementId: String(announcementId) } : {}),
+            },
+        });
+    };
+
+    const deleteAnnouncement = async (announcement: ApiAnnouncement) => {
+        if (!session || clubId === null || deletingId !== null) return;
+        setDeletingId(announcement.announcement_id);
+        setActionError(null);
         try {
-            const rows = await announcementsApi.list(id);
-            setAnnouncements(rows);
-            setStatus("ready");
-            setLoadError(null);
-        } catch (e) {
-            if (e instanceof ApiError && e.status === 404) {
-                setAnnouncements([]);
-                setStatus("notFound");
-            } else {
-                setLoadError(errorMessage(e)); // anything already on screen stays, just add the error line
-                setStatus((s) => (s === "loading" ? "ready" : s));
-            }
-        }
-    }, [id]);
-
-    // load when the screen comes into view (and again when coming back to it)
-    useFocusEffect(
-        useCallback(() => {
-            load();
-        }, [load]),
-    );
-
-    const refresh = async () => {
-        setRefreshing(true);
-        await load();
-        setRefreshing(false);
-    };
-
-    // ----- the form -----
-
-    const openNew = () => {
-        setEditor({ mode: "new" });
-        setTitle("");
-        setContent("");
-        setFormError(null);
-        setConfirmingId(null);
-    };
-
-    const openEdit = (a: Announcement) => {
-        setEditor({ mode: "edit", id: a.announcement_id });
-        setTitle(a.title);
-        setContent(a.content);
-        setFormError(null);
-        setConfirmingId(null);
-    };
-
-    const closeForm = () => {
-        setEditor(null);
-        setFormError(null);
-    };
-
-    const save = async () => {
-        if (!session || id === null || !editor || saving) return;
-        const body = { title: title.trim(), content: content.trim() };
-        if (!body.title || !body.content) {
-            setFormError("Add a title and a message.");
-            return;
-        }
-        setSaving(true);
-        setFormError(null);
-        try {
-            if (editor.mode === "new") {
-                const saved = await announcementsApi.create(session.access_token, id, body);
-                // the server sends it back without the poster's name; that's the signed-in user
-                const mine: Announcement = {
-                    ...saved,
-                    username: user?.username ?? null,
-                    first_name: user?.first_name ?? null,
-                    last_name: user?.last_name ?? null,
-                };
-                setAnnouncements((current) => [mine, ...current]); // newest first
-            } else {
-                const saved: SavedAnnouncement = await announcementsApi.update(
-                    session.access_token,
-                    id,
-                    editor.id,
-                    body,
-                );
-                // keep the poster's name we already have; only the text changes
-                setAnnouncements((current) =>
-                    current.map((a) =>
-                        a.announcement_id === saved.announcement_id
-                            ? { ...a, title: saved.title, content: saved.content }
-                            : a,
-                    ),
-                );
-            }
-            setEditor(null);
-        } catch (e) {
-            setFormError(errorMessage(e)); // what they typed stays in the form to try again
-            // it was removed somewhere else: refresh so the list matches the server
-            if (e instanceof ApiError && e.status === 404) load();
-        } finally {
-            setSaving(false);
-        }
-    };
-
-    // ----- delete -----
-
-    const askDelete = (announcementId: number) => {
-        setConfirmingId(announcementId);
-        setDeleteError(null);
-        setEditor(null);
-    };
-
-    const remove = async (announcementId: number) => {
-        if (!session || id === null || deleting) return;
-        setDeleting(true);
-        setDeleteError(null);
-        try {
-            await announcementsApi.remove(session.access_token, id, announcementId);
-            setAnnouncements((current) => current.filter((a) => a.announcement_id !== announcementId));
+            await announcementsApi.remove(clubId, announcement.announcement_id, session.access_token);
+            removeLocal(announcement.announcement_id);
             setConfirmingId(null);
         } catch (e) {
-            if (e instanceof ApiError && e.status === 404) {
-                // already gone: just take it off the screen
-                setAnnouncements((current) => current.filter((a) => a.announcement_id !== announcementId));
-                setConfirmingId(null);
-            } else {
-                setDeleteError(errorMessage(e));
-            }
+            setActionError({ id: announcement.announcement_id, message: announcementError(e, "delete this announcement") });
         } finally {
-            setDeleting(false);
+            setDeletingId(null);
         }
     };
 
-    // ----- can't open (hooks above always run first; these returns come after them) -----
+    // the big centered message used for empty / error / bad-link states
+    const centerMessage = (title: string, text: string, retry?: boolean) => (
+        <View style={styles.emptyContainer}>
+            <AppIcon name={retry || title.includes("find") ? "warning" : "megaphone"} size={26} style={styles.emptyIcon} />
+            <Text style={styles.emptyTitle} accessibilityRole="header">{title}</Text>
+            <Text style={styles.emptyText}>{text}</Text>
+            {retry && (
+                <Pressable
+                    onPress={reload}
+                    style={({ pressed }) => [styles.outlineButton, styles.retryButton, pressed && styles.pressed]}
+                    accessibilityRole="button"
+                    accessibilityLabel="Try again">
+                    <Text style={styles.outlineButtonText}>Try again</Text>
+                </Pressable>
+            )}
+        </View>
+    );
 
-    if (id === null) {
-        return (
-            <View style={styles.container}>
-                <ScreenHeader title="Announcements" />
-                <EmptyState
-                    icon="warning"
-                    title="Couldn't open announcements"
-                    message="This link doesn't point to a club. Go back and open Announcements from the club's page."
-                />
+    let body: React.ReactNode;
+    if (clubId === null) {
+        body = centerMessage("We couldn't find that club", "This link isn't valid. Go back and open the club again.");
+    } else if (notFound) {
+        body = centerMessage("We couldn't find that club", "It may have been removed. Go back and try another one.");
+    } else if (loading && announcements.length === 0) {
+        body = (
+            <View style={styles.emptyContainer}>
+                <ActivityIndicator size="large" color={colors.primary} accessibilityLabel="Loading announcements" />
             </View>
         );
-    }
-
-    if (status === "notFound") {
-        return (
-            <View style={styles.container}>
-                <ScreenHeader title="Announcements" />
-                <EmptyState
-                    icon="warning"
-                    title="We couldn't find that club"
-                    message="It may have been removed. Go back and try another one."
-                />
-            </View>
+    } else if (error && announcements.length === 0) {
+        body = centerMessage("Couldn't load announcements", error, true);
+    } else if (announcements.length === 0) {
+        body = centerMessage(
+            "No announcements yet",
+            canManage ? "Post the first one to let members know what's going on." : "Check back later",
         );
-    }
+    } else {
+        //creates a card for each announcement (the API sends them newest first)
+        body = announcements.map((announcement) => {
+            const id = announcement.announcement_id;
+            const poster = posterName(announcement);
+            const date = formatAnnouncementDate(announcement.sent_at);
+            const confirming = confirmingId === id;
+            const deleting = deletingId === id;
+            return (
+                <View key={id} style={styles.announcementCard}>
+                    {/* one stop for screen readers: title, text, who and when; the buttons below stay separate */}
+                    <View accessible accessibilityLabel={`${announcement.title}. ${announcement.content}. Posted by ${poster}, ${date}`}>
+                        <Text style={styles.announcementTitle}>{announcement.title}</Text>
+                        <Text style={styles.announcementMessage}>{announcement.content}</Text>
+                        <Text style={styles.announcementDate}>{poster} · {date}</Text>
+                    </View>
 
-    // the title + message form; used for a new announcement (top of the list) and for editing a card
-    const renderForm = () => {
-        const isNew = editor?.mode === "new";
-        const canSave = title.trim().length > 0 && content.trim().length > 0 && !saving;
-        const titleLeft = ANNOUNCEMENT_TITLE_MAX - title.length;
-        const contentLeft = ANNOUNCEMENT_CONTENT_MAX - content.length;
-        return (
-            <View style={styles.formCard}>
-                <Text style={styles.formHeading} accessibilityRole="header">
-                    {isNew ? "New announcement" : "Edit announcement"}
-                </Text>
+                    {canManage && !confirming && (
+                        <View style={styles.tools}>
+                            <Pressable
+                                onPress={() => openForm(id)}
+                                style={({ pressed }) => [styles.toolButton, pressed && styles.pressed]}
+                                accessibilityRole="button"
+                                accessibilityLabel={`Edit announcement: ${announcement.title}`}>
+                                <Text style={styles.toolText}>Edit</Text>
+                            </Pressable>
+                            <Pressable
+                                onPress={() => {
+                                    setActionError(null);
+                                    setConfirmingId(id);
+                                }}
+                                style={({ pressed }) => [styles.toolButton, pressed && styles.pressed]}
+                                accessibilityRole="button"
+                                accessibilityLabel={`Delete announcement: ${announcement.title}`}>
+                                <Text style={[styles.toolText, styles.toolDanger]}>Delete</Text>
+                            </Pressable>
+                        </View>
+                    )}
 
-                <Text style={styles.label}>Title</Text>
-                <TextInput
-                    style={styles.input}
-                    value={title}
-                    onChangeText={setTitle}
-                    placeholder="e.g. Meeting moved to Room 204"
-                    placeholderTextColor={colors.placeholderForm}
-                    maxLength={ANNOUNCEMENT_TITLE_MAX}
-                    accessibilityLabel="Title"
-                />
-                {titleLeft <= 40 ? <Text style={styles.counter}>{titleLeft} characters left</Text> : null}
+                    {/* inline "are you sure?" (Alert.alert with buttons doesn't work on web) */}
+                    {canManage && confirming && (
+                        <View style={styles.confirm} accessibilityLiveRegion="polite">
+                            <Text style={styles.confirmText}>Delete this announcement? This can't be undone.</Text>
+                            <View style={styles.confirmButtons}>
+                                <Pressable
+                                    onPress={() => setConfirmingId(null)}
+                                    disabled={deleting}
+                                    style={({ pressed }) => [styles.outlineButton, styles.confirmButton, pressed && styles.pressed]}
+                                    accessibilityRole="button"
+                                    accessibilityLabel="Keep announcement">
+                                    <Text style={styles.outlineButtonText}>Keep</Text>
+                                </Pressable>
+                                <Pressable
+                                    onPress={() => deleteAnnouncement(announcement)}
+                                    disabled={deleting}
+                                    style={({ pressed }) => [styles.dangerButton, styles.confirmButton, pressed && styles.pressed]}
+                                    accessibilityRole="button"
+                                    accessibilityState={{ busy: deleting }}
+                                    accessibilityLabel="Yes, delete announcement">
+                                    <Text style={styles.dangerButtonText}>{deleting ? "Deleting…" : "Delete"}</Text>
+                                </Pressable>
+                            </View>
+                        </View>
+                    )}
 
-                <Text style={[styles.label, styles.labelSpaced]}>Message</Text>
-                <TextInput
-                    style={[styles.input, styles.messageInput]}
-                    value={content}
-                    onChangeText={setContent}
-                    placeholder="What do members need to know?"
-                    placeholderTextColor={colors.placeholderForm}
-                    multiline
-                    textAlignVertical="top"
-                    maxLength={ANNOUNCEMENT_CONTENT_MAX}
-                    accessibilityLabel="Message"
-                />
-                {contentLeft <= 500 ? <Text style={styles.counter}>{contentLeft} characters left</Text> : null}
-
-                {formError ? (
-                    <Text style={styles.errorText} accessibilityRole="alert">
-                        {formError}
-                    </Text>
-                ) : null}
-
-                <View style={styles.buttonRow}>
-                    <Pressable
-                        onPress={closeForm}
-                        disabled={saving}
-                        style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}
-                        accessibilityRole="button"
-                        accessibilityLabel="Cancel">
-                        <Text style={styles.secondaryText}>Cancel</Text>
-                    </Pressable>
-                    <Pressable
-                        onPress={save}
-                        disabled={!canSave}
-                        style={({ pressed }) => [
-                            styles.primaryButton,
-                            !canSave && styles.disabled,
-                            pressed && styles.pressed,
-                        ]}
-                        accessibilityRole="button"
-                        accessibilityLabel={isNew ? "Post announcement" : "Save changes"}
-                        accessibilityState={{ disabled: !canSave, busy: saving }}>
-                        {saving ? (
-                            <ActivityIndicator color={colors.onPrimary} />
-                        ) : (
-                            <Text style={styles.primaryText}>{isNew ? "Post" : "Save"}</Text>
-                        )}
-                    </Pressable>
+                    {actionError?.id === id && (
+                        <Text style={styles.errorText} accessibilityRole="alert">{actionError.message}</Text>
+                    )}
                 </View>
-            </View>
-        );
-    };
+            );
+        });
+    }
+
+    // the post button only makes sense once we know the club exists
+    const showPostButton = canManage && clubId !== null && !notFound && !(error && announcements.length === 0);
 
     return (
         <View style={styles.container}>
 
             <ScreenHeader
                 title="Announcements"
-                subtitle={clubName || "Updates and Information"}
+                subtitle={clubName ?? "Updates and Information"}
             />
 
             <ScrollView
                 contentContainerStyle={styles.content}
                 showsVerticalScrollIndicator={false}
-                keyboardShouldPersistTaps="handled"
-                refreshControl={
-                    <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.primary} colors={[colors.primary]} />
-                }
             >
-
-                {/* president only: the button, or the form once it's open */}
-                {isPresident && status === "ready" ? (
-                    editor?.mode === "new" ? (
-                        renderForm()
-                    ) : (
-                        <Pressable
-                            onPress={openNew}
-                            style={({ pressed }) => [styles.newButton, pressed && styles.pressed]}
-                            accessibilityRole="button"
-                            accessibilityLabel="New announcement">
-                            <AppIcon name="megaphone" size={20} />
-                            <Text style={styles.newButtonText}>New announcement</Text>
-                        </Pressable>
-                    )
-                ) : null}
-
-                {loadError ? (
-                    <Text style={styles.errorText} accessibilityRole="alert">
-                        {loadError}
-                    </Text>
-                ) : null}
-
-                {status === "loading" ? (
-                    <ActivityIndicator
-                        size="large"
-                        color={colors.primary}
-                        style={styles.spinner}
-                        accessibilityLabel="Loading announcements"
-                    />
-                ) : announcements.length === 0 && loadError ? null : announcements.length === 0 ? (
-
-                    <View style={styles.emptyContainer}>
-                        <AppIcon name="megaphone" size={26} style={styles.emptyIcon} />
-                        <Text style={styles.emptyTitle}>No announcements yet</Text>
-                        <Text style={styles.emptyText}>
-                            {isPresident ? "Post one to let your members know what's going on." : "Check back later"}
-                        </Text>
-                    </View>
-                ) : (
-
-                    //creates a card for an announcement (or the edit form in its place)
-                    announcements.map((announcement) => {
-                        if (editor?.mode === "edit" && editor.id === announcement.announcement_id) {
-                            return <View key={announcement.announcement_id}>{renderForm()}</View>;
-                        }
-                        const confirming = confirmingId === announcement.announcement_id;
-                        return (
-                            <View key={announcement.announcement_id} style={styles.announcementCard}>
-                                <Text style={styles.announcementTitle} selectable>{announcement.title}</Text>
-                                <Text style={styles.announcementDate}>
-                                    {clubSenderName(announcement)} · {formatAnnouncementDate(announcement.sent_at)}
-                                </Text>
-                                <Text style={styles.announcementMessage} selectable>{announcement.content}</Text>
-
-                                {isPresident && !confirming ? (
-                                    <View style={styles.cardActions}>
-                                        <Pressable
-                                            onPress={() => openEdit(announcement)}
-                                            style={({ pressed }) => [styles.linkButton, pressed && styles.pressed]}
-                                            accessibilityRole="button"
-                                            accessibilityLabel={`Edit "${announcement.title}"`}>
-                                            <Text style={styles.editText}>Edit</Text>
-                                        </Pressable>
-                                        <Pressable
-                                            onPress={() => askDelete(announcement.announcement_id)}
-                                            style={({ pressed }) => [styles.linkButton, pressed && styles.pressed]}
-                                            accessibilityRole="button"
-                                            accessibilityLabel={`Delete "${announcement.title}"`}>
-                                            <Text style={styles.deleteText}>Delete</Text>
-                                        </Pressable>
-                                    </View>
-                                ) : null}
-
-                                {confirming ? (
-                                    <View style={styles.confirm} accessibilityLiveRegion="polite">
-                                        <Text style={styles.confirmText}>
-                                            Delete this announcement? Members won't see it anymore, and this can't be undone.
-                                        </Text>
-                                        {deleteError ? (
-                                            <Text style={styles.confirmError} accessibilityRole="alert">
-                                                {deleteError}
-                                            </Text>
-                                        ) : null}
-                                        <View style={styles.buttonRow}>
-                                            <Pressable
-                                                onPress={() => setConfirmingId(null)}
-                                                disabled={deleting}
-                                                style={({ pressed }) => [styles.secondaryButton, styles.keepButton, pressed && styles.pressed]}
-                                                accessibilityRole="button"
-                                                accessibilityLabel="Keep announcement">
-                                                <Text style={[styles.secondaryText, styles.keepText]}>Keep</Text>
-                                            </Pressable>
-                                            <Pressable
-                                                onPress={() => remove(announcement.announcement_id)}
-                                                disabled={deleting}
-                                                style={({ pressed }) => [styles.dangerButton, pressed && styles.pressed]}
-                                                accessibilityRole="button"
-                                                accessibilityLabel="Delete announcement"
-                                                accessibilityState={{ busy: deleting }}>
-                                                {deleting ? (
-                                                    <ActivityIndicator color={colors.onDanger} />
-                                                ) : (
-                                                    <Text style={styles.dangerText}>Delete</Text>
-                                                )}
-                                            </Pressable>
-                                        </View>
-                                    </View>
-                                ) : null}
-                            </View>
-                        );
-                    })
-
+                {showPostButton && (
+                    <Pressable
+                        onPress={() => openForm()}
+                        style={({ pressed }) => [styles.postButton, pressed && styles.pressed]}
+                        accessibilityRole="button"
+                        accessibilityLabel="New announcement">
+                        <Text style={styles.postButtonText}>+ New announcement</Text>
+                    </Pressable>
                 )}
+
+                {/* a failed reload keeps the old list on screen, with a note on top */}
+                {error && announcements.length > 0 && (
+                    <Text style={styles.errorText} accessibilityRole="alert">{error}</Text>
+                )}
+
+                {body}
 
             </ScrollView>
 
@@ -472,11 +224,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
 
     content: {
         padding: 20,
-        paddingBottom: 35,
-    },
-
-    spinner: {
-        marginTop: 60,
     },
 
     emptyContainer: {
@@ -495,6 +242,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
         fontWeight: "bold",
         color: colors.text,
         marginBottom: 8,
+        textAlign: "center",
     },
 
     emptyText: {
@@ -502,27 +250,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
         color: colors.textMutedAnnouncements,
         textAlign: "center",
         lineHeight: 23,
-    },
-
-    // "New announcement" (president only)
-    newButton: {
-        flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "center",
-        gap: 8,
-        minHeight: 48,
-        borderRadius: 12,
-        borderWidth: 1,
-        borderColor: colors.primaryBorder,
-        backgroundColor: colors.primarySurface,
-        marginBottom: 16,
-    },
-
-    newButtonText: {
-        fontSize: 16,
-        fontWeight: "700",
-        // primarySurface is a card color in NYIT / Cosmo (yellow / lilac), so the card accent goes on it
-        color: colors.textAccentOnSurface,
     },
 
     announcementCard: {
@@ -537,14 +264,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
         fontSize: 18,
         fontWeight: "bold",
         color: colors.text,
-        marginBottom: 4,
-    },
-
-    // who posted it and when
-    announcementDate: {
-        fontSize: 13,
-        color: colors.textMutedAnnouncements,
-        marginBottom: 10,
+        marginBottom: 6,
     },
 
     announcementMessage: {
@@ -553,182 +273,126 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
         color: colors.text,
     },
 
-    cardActions: {
-        flexDirection: "row",
-        justifyContent: "flex-end",
-        gap: 4,
-        marginTop: 8,
+    announcementDate: {
+        fontSize: 13,
+        color: colors.textMutedAnnouncements,
+        marginTop: 10,
     },
 
-    linkButton: {
+    pressed: {
+        opacity: 0.7,
+    },
+
+    postButton: {
+        backgroundColor: colors.primary,
+        minHeight: 48,
+        borderRadius: 12,
+        alignItems: "center",
+        justifyContent: "center",
+        marginBottom: 16,
+    },
+
+    postButtonText: {
+        color: colors.onPrimary,
+        fontSize: 16,
+        fontWeight: "700",
+    },
+
+    // Edit / Delete row under each card (managers only)
+    tools: {
+        flexDirection: "row",
+        justifyContent: "flex-end",
+        gap: 10,
+        marginTop: 12,
+    },
+
+    toolButton: {
         minHeight: 44,
-        minWidth: 56,
-        paddingHorizontal: 10,
+        minWidth: 64,
+        paddingHorizontal: 12,
+        borderRadius: 10,
+        borderWidth: 1,
+        borderColor: colors.border,
         alignItems: "center",
         justifyContent: "center",
     },
 
-    editText: {
-        fontSize: 15,
+    toolText: {
+        fontSize: 14,
         fontWeight: "600",
         color: colors.textAccent,
     },
 
-    deleteText: {
-        fontSize: 15,
-        fontWeight: "600",
+    // red text on the page: `danger` is a button fill and is too dim as text in Dark (4.3:1), this one passes AA
+    toolDanger: {
         color: colors.dangerAnnouncements,
     },
 
-    // "are you sure?" box inside a card. dangerBackground is a light box in NYIT / Cosmo,
-    // so everything in it uses the *OnSurface jobs (like the confirm box in skill-exchange/engagement/[id].tsx)
     confirm: {
+        backgroundColor: colors.dangerBackground,
         borderRadius: 12,
         padding: 14,
         marginTop: 12,
-        backgroundColor: colors.dangerBackground,
     },
 
     confirmText: {
         fontSize: 15,
-        lineHeight: 21,
+        // the pink box is light in NYIT/Cosmo, so the page's white text wouldn't show; this dark text does
         color: colors.textOnSurface,
         marginBottom: 12,
     },
 
-    confirmError: {
-        fontSize: 14,
-        color: colors.errorOnSurface,
-        marginBottom: 10,
+    confirmButtons: {
+        flexDirection: "row",
+        gap: 10,
     },
 
-    // the new / edit form (sits on the page background like the cards)
-    formCard: {
-        borderWidth: 1,
-        borderColor: colors.primaryBorder,
-        borderRadius: 14,
-        padding: 16,
-        marginBottom: 16,
+    confirmButton: {
+        flex: 1,
     },
 
-    formHeading: {
-        fontSize: 18,
-        fontWeight: "bold",
-        color: colors.text,
-        marginBottom: 12,
+    outlineButton: {
+        minHeight: 46,
+        borderRadius: 12,
+        borderWidth: 1.5,
+        borderColor: colors.primary,
+        backgroundColor: colors.background,
+        alignItems: "center",
+        justifyContent: "center",
+        paddingHorizontal: 16,
     },
 
-    label: {
+    outlineButtonText: {
+        color: colors.textAccent,
         fontSize: 15,
         fontWeight: "600",
-        color: colors.textLabel,
-        marginBottom: 8,
     },
 
-    labelSpaced: {
-        marginTop: 14,
-    },
-
-    input: {
-        borderWidth: 1,
-        borderColor: colors.borderStrong,
-        borderRadius: 12,
-        paddingHorizontal: 14,
-        paddingVertical: 12,
-        fontSize: 16,
-        color: colors.text,
-    },
-
-    messageInput: {
-        minHeight: 120,
-        maxHeight: 260,
-    },
-
-    counter: {
-        fontSize: 12,
-        color: colors.textMutedAnnouncements,
-        textAlign: "right",
-        marginTop: 4,
-    },
-
-    errorText: {
-        fontSize: 14,
-        color: colors.error,
-        textAlign: "center",
-        marginVertical: 8,
-    },
-
-    buttonRow: {
-        flexDirection: "row",
-        justifyContent: "flex-end",
-        gap: 10,
-        marginTop: 14,
-    },
-
-    primaryButton: {
-        minHeight: 44,
-        minWidth: 88,
-        paddingHorizontal: 18,
-        borderRadius: 12,
-        backgroundColor: colors.primary,
-        alignItems: "center",
-        justifyContent: "center",
-    },
-
-    primaryText: {
-        fontSize: 16,
-        fontWeight: "700",
-        color: colors.onPrimary,
-    },
-
-    secondaryButton: {
-        minHeight: 44,
-        minWidth: 88,
-        paddingHorizontal: 18,
-        borderRadius: 12,
-        borderWidth: 1,
-        borderColor: colors.borderStrong,
-        alignItems: "center",
-        justifyContent: "center",
-    },
-
-    secondaryText: {
-        fontSize: 16,
-        fontWeight: "600",
-        color: colors.text,
+    retryButton: {
+        marginTop: 18,
+        minWidth: 140,
     },
 
     dangerButton: {
-        minHeight: 44,
-        minWidth: 88,
-        paddingHorizontal: 18,
+        minHeight: 46,
         borderRadius: 12,
         backgroundColor: colors.danger,
         alignItems: "center",
         justifyContent: "center",
     },
 
-    // "Keep" inside the confirm box
-    keepButton: {
-        borderColor: colors.borderStrongOnSurface,
-    },
-
-    keepText: {
-        color: colors.textOnSurface,
-    },
-
-    dangerText: {
-        fontSize: 16,
-        fontWeight: "700",
+    dangerButtonText: {
         color: colors.onDanger,
+        fontSize: 15,
+        fontWeight: "700",
     },
 
-    disabled: {
-        opacity: 0.45,
-    },
-
-    pressed: {
-        opacity: 0.7,
+    errorText: {
+        color: colors.error,
+        fontSize: 14,
+        textAlign: "center",
+        marginTop: 8,
+        marginBottom: 12,
     },
 
 });
