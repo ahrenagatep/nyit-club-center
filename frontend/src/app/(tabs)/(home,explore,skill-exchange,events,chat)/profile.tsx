@@ -60,7 +60,7 @@ export default function ProfileScreen() {
     const styles = useThemedStyles(createStyles);
     const { colors } = useTheme();
     const { user, session, signOut, updateUser } = useAuth();
-    const { joinedClubIds, rsvpEvents, myClubs } = useAppState();
+    const { joinedClubIds, rsvpEvents, myClubs, memberCount } = useAppState();
     const { preference, setPreference } = useDarkMode();
 
     // user is briefly null while signing out, before the redirect to Login.
@@ -348,7 +348,7 @@ export default function ProfileScreen() {
 
                 {recentClubs.length > 0 ? (
                     recentClubs.map((club) => {
-                        const members = `${club.member_count} members`;
+                        const members = `${memberCount(club)} members`;
                         return (
                             <ActivityRow
                                 key={club.club_id}

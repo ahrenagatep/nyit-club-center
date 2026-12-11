@@ -6,7 +6,7 @@
 const pool = require('../config/db');
 const { containsProfanity } = require('../utils/profanity');
 
-const CATEGORIES = ['Academic', 'Sports', 'Arts', 'Tech', 'Social']; // from mock-data.ts CATEGORIES
+const CATEGORIES = ['Academic', 'Sports', 'Arts', 'Tech', 'Social']; // same list as the app's CATEGORIES (frontend/src/lib/clubs.ts)
 
 function missingFields(body, fields) {
   return fields.filter((field) => {

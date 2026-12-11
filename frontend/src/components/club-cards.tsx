@@ -8,7 +8,7 @@ import { router } from 'expo-router';
 
 import { AppIcon, IconText, type IconName } from '@/components/app-icon';
 import type { ThemeColors } from '@/constants/theme';
-import { getMemberCount, type Club } from '@/data/mock-data';
+import type { Club } from '@/lib/clubs';
 import { formatEventDate, formatEventTimeRange, type ClubEvent } from '@/lib/events';
 import { useAppState } from '@/state/app-state';
 import { OnSurface, useThemedStyles } from '@/state/theme';
@@ -24,9 +24,8 @@ export function openEvent(eventId: number) {
 /** Full-width club row: picture, name, subtitle, chevron. */
 export function ClubRow({ club, subtitle }: { club: Club; subtitle?: string }) {
   const styles = useThemedStyles(createStyles);
-  const { isJoined } = useAppState();
-  const line =
-    subtitle ?? `${getMemberCount(club, isJoined(club.club_id))} members · ${club.category}`;
+  const { memberCount } = useAppState();
+  const line = subtitle ?? `${memberCount(club)} members · ${club.category}`;
 
   return (
     <Pressable
