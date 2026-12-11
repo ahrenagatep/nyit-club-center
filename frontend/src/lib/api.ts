@@ -361,6 +361,16 @@ export type ApiMembership = ApiClub & {
   role: 'member' | 'officer' | 'president';
 };
 
+export type ClubMember = {
+  user_id: number;
+  username: string;
+  first_name: string | null;
+  last_name: string | null;
+  profile_image: string | null;
+  role: 'member' | 'officer' | 'president';
+  joined_at: string;
+};
+
 export const clubsApi = {
   list: () => apiRequest<ApiClub[]>('/clubs'),
   get: (id: number) => apiRequest<ApiClub>(`/clubs/${id}`),
@@ -368,6 +378,8 @@ export const clubsApi = {
     apiRequest<unknown>(`/clubs/${id}/join`, { method: 'POST', token }),
   leave: (id: number, token: string) =>
     apiRequest<unknown>(`/clubs/${id}/join`, { method: 'DELETE', token }),
+  listMembers: (id: number, token: string) =>
+    apiRequest<{ members: ClubMember[] }>(`/clubs/${id}/members`, { token }),
   //admin only: can delete a club
   remove: (id: number, token: string) =>
     apiRequest<unknown>(`/clubs/${id}`, { method: 'DELETE', token}),
