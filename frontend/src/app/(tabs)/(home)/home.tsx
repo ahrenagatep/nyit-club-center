@@ -16,9 +16,9 @@ import {
   CategoryChip,
   ClubRow,
   EmptyState,
-  EventCard,
   openClub,
 } from "@/components/club-cards";
+import { ClubEventCard } from "@/components/club-event-card";
 import type { ThemeColors } from "@/constants/theme";
 import {
   CATEGORIES,
@@ -242,7 +242,8 @@ export default function HomeScreen() {
           message="Check back later for new events from your clubs."
         />
       ) : (
-        upcoming.events.map((event) => <EventCard key={event.event_id} event={event} />)
+        // same card as the club page, plus the host club since Home mixes clubs
+        upcoming.events.map((event) => <ClubEventCard key={event.event_id} event={event} showClub />)
       )}
 
       {/* YOUR CLUBS */}

@@ -482,6 +482,17 @@ export type ApiEvent = {
   created_at: string;
 };
 
+/** Body for creating/editing an event. Dates are ISO with a zone; null clears an optional field
+ *  (category null = use the club's category). */
+export type EventInput = {
+  title: string;
+  event_date: string;
+  ends_at?: string | null;
+  location?: string | null;
+  description?: string | null;
+  category?: string | null;
+};
+
 /** No from/to: upcoming only. from + to (ISO, ≤ 93 days apart): that range, past events included. */
 export type EventQuery = { from?: string; to?: string; club_id?: number; limit?: number };
 
@@ -504,6 +515,15 @@ export const eventsApi = {
     apiRequest<RsvpResult>(`/events/${id}/rsvp`, { method: 'DELETE', token }),
   /** The signed-in user's upcoming RSVP'd events. */
   mine: (token: string) => apiRequest<{ events: ApiEvent[] }>('/users/me/events', { token }),
+  // create/edit/delete: officer or president of the club, or an admin (the server checks)
+  create: (clubId: number, input: EventInput, token: string) =>
+    apiRequest<{ event: ApiEvent }>(`/clubs/${clubId}/events`, { method: 'POST', body: input, token }),
+  /** PUT only changes the fields you send; the form sends all of them */
+  update: (clubId: number, eventId: number, input: Partial<EventInput>, token: string) =>
+    apiRequest<{ event: ApiEvent }>(`/clubs/${clubId}/events/${eventId}`, { method: 'PUT', body: input, token }),
+  /** its RSVPs are deleted with it */
+  remove: (clubId: number, eventId: number, token: string) =>
+    apiRequest<{ message: string; event_id: number }>(`/clubs/${clubId}/events/${eventId}`, { method: 'DELETE', token }),
 };
 
 // ---------- Skill Exchange (/skill-exchange) ----------

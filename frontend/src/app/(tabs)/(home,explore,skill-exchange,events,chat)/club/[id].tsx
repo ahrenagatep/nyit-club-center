@@ -3,10 +3,12 @@ import { router, useLocalSearchParams } from 'expo-router';
 
 import { AnnouncementPreview } from '@/components/announcement-preview';
 import { AppIcon } from '@/components/app-icon';
-import { EmptyState, EventCard, createCardStyles } from '@/components/club-cards';
+import { EmptyState, createCardStyles } from '@/components/club-cards';
+import { ClubEventCard } from '@/components/club-event-card';
 import { ScreenHeader } from '@/components/screen-header';
 import type { ThemeColors } from '@/constants/theme';
 import { useAppState } from '@/state/app-state';
+import { useCanManageClub } from '@/lib/club-role';
 import { useClub } from '@/lib/clubs';
 import { useEvents } from '@/lib/events';
 import { useThemedStyles } from '@/state/theme';
@@ -41,6 +43,8 @@ export default function ClubScreen() {
   const [membersReload, setMembersReload] = useState(0); // bump to reload the list
   const myRole = myClubs.find((c) => c.club_id === Number(id))?.role;
   const canTransfer = myRole === 'president' || isAdmin;
+  // officer/president of this club, or an admin: changes the empty-state hint (the server checks again)
+  const canManageEvents = useCanManageClub(Number.isInteger(Number(id)) ? Number(id) : null);
 
   useEffect(() => {
     if (!session) return;
@@ -240,9 +244,19 @@ export default function ClubScreen() {
       {/* newest announcements + "View all"; members only, like before. null = don't load for non-members */}
       <AnnouncementPreview clubId={joined ? club.club_id : null} clubName={club.name} />
 
-      <Text style={cardStyles.sectionTitle} accessibilityRole="header">
-        Upcoming Events
-      </Text>
+      {/* "View all ›" opens the full list, which is also where managers add events (same as Announcements) */}
+      <View style={styles.sectionHeader}>
+        <Text style={styles.sectionHeaderTitle} accessibilityRole="header">
+          Upcoming Events
+        </Text>
+        <Pressable
+          onPress={() => router.push({ pathname: '/club-events', params: { clubId: String(club.club_id), name: club.name } })}
+          style={({ pressed }) => [styles.sectionLink, pressed && styles.pressed]}
+          accessibilityRole="button"
+          accessibilityLabel={`View all events for ${club.name}`}>
+          <Text style={styles.sectionLinkText}>View all ›</Text>
+        </Pressable>
+      </View>
       {clubEvents.loading ? (
         <Text style={styles.body}>Loading events…</Text>
       ) : clubEvents.error ? (
@@ -251,11 +265,13 @@ export default function ClubScreen() {
         <EmptyState
           icon="calendar"
           title="No upcoming events"
-          message="Check back later for new events from this club."
+          message={canManageEvents ? 'Tap "View all" to add one.' : 'Check back later for new events from this club.'}
         />
       ) : (
-        // showClub off: every event here is hosted by this club
-        clubEvents.events.map((event) => <EventCard key={event.event_id} event={event} showClub={false} />)
+        // same card style as the Announcements above; only the next few, the rest are under "View all"
+        clubEvents.events
+          .slice(0, EVENT_PREVIEW_COUNT)
+          .map((event) => <ClubEventCard key={event.event_id} event={event} />)
       )}
 
 
@@ -274,7 +290,35 @@ export default function ClubScreen() {
   );
 }
 
+// how many upcoming events the club page shows; the rest are under "View all"
+const EVENT_PREVIEW_COUNT = 3;
+
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
+  // "Upcoming Events" title with "View all ›" on the right, same as the Announcements header
+  sectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginHorizontal: 20,
+    marginTop: 26,
+    marginBottom: 10,
+  },
+  sectionHeaderTitle: {
+    fontSize: 22,
+    fontWeight: 'bold',
+    color: colors.text,
+  },
+  sectionLink: {
+    minHeight: 44,
+    minWidth: 44,
+    justifyContent: 'center',
+    paddingLeft: 8,
+  },
+  sectionLinkText: {
+    color: colors.textAccent,
+    fontSize: 17,
+    fontWeight: '600',
+  },
   container: {
     flex: 1,
     backgroundColor: colors.background,

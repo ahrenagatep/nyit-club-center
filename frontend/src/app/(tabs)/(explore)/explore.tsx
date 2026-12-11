@@ -12,7 +12,8 @@ import { router, useLocalSearchParams } from "expo-router";
 import { AppIcon, IconText } from "@/components/app-icon";
 import { HeaderActions } from "@/components/header-actions";
 
-import { EmptyState, EventCard, openClub } from "@/components/club-cards";
+import { EmptyState, openClub } from "@/components/club-cards";
+import { ClubEventCard } from "@/components/club-event-card";
 import type { ThemeColors } from "@/constants/theme";
 import {
   CATEGORIES,
@@ -462,7 +463,7 @@ const { clubs, loading, error } = useClubs();
           </View>
 
           {matchingEvents.map((event) => (
-            <EventCard key={event.event_id} event={event} />
+            <ClubEventCard key={event.event_id} event={event} showClub />
           ))}
         </>
       )}

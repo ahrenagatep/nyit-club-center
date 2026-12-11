@@ -4,7 +4,7 @@ import { useCallback, useRef, useState } from 'react';
 
 import { ApiError, eventsApi, type ApiEvent, type EventQuery } from './api';
 import { CATEGORIES } from './clubs';
-import { CAMPUS_TIME_ZONE, campusTimeToIso } from './skill-dates';
+import { CAMPUS_TIME_ZONE, addDays, campusTimeToIso, todayKey } from './skill-dates';
 import { pad, type CalendarMonth } from './calendar';
 
 /** Event filters on the Events tab: every club category plus "Workshop" (same list as sql/016). */
@@ -46,6 +46,19 @@ export function toEvent(row: ApiEvent): ClubEvent {
 
 const errorMessage = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback);
 
+/** Same caps the backend checks (LIMITS in eventsController.js). */
+export const EVENT_LIMITS = { title: 150, location: 255, description: 5000 } as const;
+
+/** Turns an error from creating/editing/deleting an event into a sentence for the screen. */
+export function eventError(error: unknown, action: string): string {
+  if (error instanceof ApiError) {
+    if (error.status === 401) return `Your session has expired. Sign out and log in again to ${action}.`;
+    if (error.status === 403) return 'Only club officers, the president, or an admin can do that.';
+    return error.message;
+  }
+  return 'Something went wrong. Please try again.';
+}
+
 /** Events from GET /events (no params = upcoming); reloads whenever the screen comes into view or params change. */
 export function useEvents(query: EventQuery = {}) {
   const [events, setEvents] = useState<ClubEvent[]>([]);
@@ -53,6 +66,7 @@ export function useEvents(query: EventQuery = {}) {
   const [error, setError] = useState<string | null>(null);
   const loadedKey = useRef<string | null>(null); // params of the results currently shown
   const key = JSON.stringify(query); // callers pass a new object each render; a string key only changes when the values do
+  const [attempt, setAttempt] = useState(0); // bumped by reload() for a "Try again" button
 
   useFocusEffect(
     useCallback(() => {
@@ -75,10 +89,11 @@ export function useEvents(query: EventQuery = {}) {
       return () => {
         cancelled = true;
       };
-    }, [key]),
+    }, [key, attempt]),
   );
 
-  return { events, loading, error };
+  const reload = useCallback(() => setAttempt((n) => n + 1), []);
+  return { events, loading, error, reload };
 }
 
 /** One event from GET /events/:id; reloads on focus so the count stays current. */
@@ -146,6 +161,25 @@ export function formatEventDate(iso: string): string {
     day: 'numeric',
     timeZone: CAMPUS_TIME_ZONE,
   });
+}
+
+/** "Fri, Dec 12" in campus time (club page event cards). */
+export function formatEventDay(iso: string): string {
+  return new Date(iso).toLocaleDateString('en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    timeZone: CAMPUS_TIME_ZONE,
+  });
+}
+
+/** "Today", "Tomorrow", or "Fri, Dec 12", all by the campus calendar (event cards). */
+export function formatEventDayRelative(iso: string): string {
+  const key = campusDateKey(iso);
+  const today = todayKey();
+  if (key === today) return 'Today';
+  if (key === addDays(today, 1)) return 'Tomorrow';
+  return formatEventDay(iso);
 }
 
 /** Month and day as separate strings, for the stacked date badge on the Events tab. */

@@ -6,9 +6,8 @@ import { useCallback, useRef, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 
 import { ApiError, announcementsApi, type ApiAnnouncement } from '@/lib/api';
+import { useCanManageClub } from '@/lib/club-role';
 import { formatEventDate, formatEventTime } from '@/lib/events';
-import { useAppState } from '@/state/app-state';
-import { useAuth } from '@/state/auth';
 
 /** Same caps the backend checks (TITLE_MAX / CONTENT_MAX in clubsController.js). */
 export const ANNOUNCEMENT_LIMITS = { title: 200, content: 5000 } as const;
@@ -50,18 +49,8 @@ export function announcementError(error: unknown, action: string): string {
   return 'Something went wrong. Please try again.';
 }
 
-/**
- * True if the signed-in user can post/edit/delete in this club: officer or president of it, or an admin.
- * UX only (hides buttons); the server checks the role again on every request.
- */
-export function useCanManageAnnouncements(clubId: number | null): boolean {
-  const { user } = useAuth();
-  const { myClubs } = useAppState();
-  if (!user || clubId === null) return false;
-  if (user.role === 'admin') return true;
-  const role = myClubs.find((c) => c.club_id === clubId)?.role;
-  return role === 'officer' || role === 'president';
-}
+/** Officer/president of this club, or an admin. Same rule as events, so it lives in lib/club-role.ts now. */
+export const useCanManageAnnouncements = useCanManageClub;
 
 type ListState = {
   announcements: ApiAnnouncement[];

@@ -29,6 +29,8 @@ type AppState = {
   refreshMemberships: () => Promise<void>;
   /** RSVP or cancel; resolves to an error message (already shown to the user) or null. */
   toggleRsvp: (eventId: number) => Promise<string | null>;
+  /** Reload this user's RSVPs (after a manager edits or deletes an event). */
+  refreshRsvps: () => Promise<void>;
   rsvpPending: (eventId: number) => boolean;
   /** The club's member count, updated right after this user joins or leaves it. */
   memberCount: (club: Pick<Club, 'club_id' | 'member_count' | 'loaded_at'>) => number;
@@ -102,6 +104,11 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       // offline / expired session, keep what we have
     }
   }, []);
+
+  const refreshRsvps = useCallback(async () => {
+    if (!session) return;
+    await loadRsvps(session.access_token);
+  }, [session, loadRsvps]);
 
   // load the user's RSVPs when they log in; clear them on log out
   useEffect(() => {
@@ -185,6 +192,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       toggleJoin,
       refreshMemberships,
       toggleRsvp,
+      refreshRsvps,
       rsvpPending: (eventId) => pendingIds.includes(eventId),
       memberCount: (club) => {
         const fresh = memberCountOverrides[club.club_id];
@@ -192,7 +200,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       },
       attendeeCount: (event) => countOverrides[event.event_id] ?? event.attendee_count,
     }),
-    [joinedClubIds, myClubs, rsvpEventIds, rsvpEvents, toggleJoin, refreshMemberships, toggleRsvp, pendingIds, countOverrides, memberCountOverrides],
+    [joinedClubIds, myClubs, rsvpEventIds, rsvpEvents, toggleJoin, refreshMemberships, toggleRsvp, refreshRsvps, pendingIds, countOverrides, memberCountOverrides],
   );
 
   return <AppStateContext.Provider value={value}>{children}</AppStateContext.Provider>;
