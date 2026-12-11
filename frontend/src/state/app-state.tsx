@@ -23,6 +23,8 @@ type AppState = {
   isJoined: (clubId: number) => boolean;
   hasRsvp: (eventId: number) => boolean;
   toggleJoin: (clubId: number) => void;
+  //reload users clubs after its deleted
+  refreshMemberships: () => Promise<void>;
   /** RSVP or cancel; resolves to an error message (already shown to the user) or null. */
   toggleRsvp: (eventId: number) => Promise<string | null>;
   rsvpPending: (eventId: number) => boolean;
@@ -70,6 +72,12 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     loadMemberships(session.access_token);
 
   }, [session?.access_token, loadMemberships]);
+
+  //reloads "Your Clubs" (used after an admin deletes a club)
+  const refreshMemberships = useCallback(async () => {
+    if (!session) return;
+    await loadMemberships(session.access_token);
+  }, [session, loadMemberships]);
 
   const [rsvpEventIds, setRsvpEventIds] = useState<number[]>([]); // what hasRsvp / the Going filter check
   const [rsvpEvents, setRsvpEvents] = useState<ClubEvent[]>([]); // full rows, for Profile's list
@@ -161,11 +169,12 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       isJoined: (clubId) => joinedClubIds.includes(clubId),
       hasRsvp: (eventId) => rsvpEventIds.includes(eventId),
       toggleJoin,
+      refreshMemberships,
       toggleRsvp,
       rsvpPending: (eventId) => pendingIds.includes(eventId),
       attendeeCount: (event) => countOverrides[event.event_id] ?? event.attendee_count,
     }),
-    [joinedClubIds, myClubs, rsvpEventIds, rsvpEvents, toggleJoin, toggleRsvp, pendingIds, countOverrides],
+    [joinedClubIds, myClubs, rsvpEventIds, rsvpEvents, toggleJoin, refreshMemberships, toggleRsvp, pendingIds, countOverrides],
   );
 
   return <AppStateContext.Provider value={value}>{children}</AppStateContext.Provider>;
