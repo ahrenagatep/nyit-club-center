@@ -10,6 +10,8 @@ import { ApiError, usersApi } from "@/lib/api";
 import { useAuth } from "@/state/auth";
 import { useThemedStyles } from "@/state/theme";
 
+import { AppIcon } from "@/components/app-icon";
+
 const MAX_BYTES = 2 * 1024 * 1024; // same 2MB limit as the backend
 
 export function AvatarPicker({ size = 72 }: { size?: number }) {
@@ -88,11 +90,15 @@ export function AvatarPicker({ size = 72 }: { size?: number }) {
       >
         {/* key resets ChatAvatar's "broken image" state when the URL changes */}
         <ChatAvatar
-          key={user?.profile_image ?? "none"}
-          name={name}
-          imageUrl={user?.profile_image}
-          size={size}
-        />
+            key={user?.profile_image ?? "none"}
+            name={name}
+            imageUrl={user?.profile_image}
+            size={size}
+          />
+          {/* small camera badge so it's obvious the picture can be changed */}
+          <View style={styles.badge}>
+            <AppIcon name="camera" size={22} />
+          </View>
       </Pressable>
 
       {busy ? <Text style={styles.hint}>Saving…</Text> : null}
@@ -122,4 +128,17 @@ const createStyles = (colors: ThemeColors) =>
     hint: { marginTop: 6, fontSize: 13, color: colors.textOnSurface },
     link: { marginTop: 6, fontSize: 13, color: colors.textAccentOnSurface },
     error: { marginTop: 6, fontSize: 13, color: colors.textOnSurface },
+    badge: {
+      position: "absolute",
+      left: -2,
+      top: -2,
+      width: 28,
+      height: 28,
+      borderRadius: 14,
+      backgroundColor: "#FFFFFF", // the icon is dark, so a white circle keeps it readable in every theme
+      borderWidth: 2,
+      borderColor: colors.primary,
+      alignItems: "center",
+      justifyContent: "center",
+    },
   });
