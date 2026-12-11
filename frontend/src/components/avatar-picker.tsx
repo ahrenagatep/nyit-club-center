@@ -36,7 +36,10 @@ export function AvatarPicker({ size = 72 }: { size?: number }) {
     setBusy(true);
     setError("");
     try {
-      const blob = await (await fetch(result.assets[0].uri)).blob();
+      const asset = result.assets[0];
+      const raw = await (await fetch(asset.uri)).blob();
+      const type = asset.mimeType === "image/png" ? "image/png" : "image/jpeg"; // the picker re-encodes to JPEG at quality 0.5
+      const blob = new Blob([raw], { type });
 
       if (blob.type !== "image/jpeg" && blob.type !== "image/png") {
         setError("Please choose a JPEG or PNG image.");
