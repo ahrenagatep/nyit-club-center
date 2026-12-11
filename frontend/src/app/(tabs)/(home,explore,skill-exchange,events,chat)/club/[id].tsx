@@ -11,6 +11,11 @@ import { useClub } from '@/lib/clubs';
 import { useEvents } from '@/lib/events';
 import { useThemedStyles } from '@/state/theme';
 
+import { useEffect, useState } from 'react';
+import { ChatAvatar } from '@/components/chat-avatar';
+import { clubsApi, type ClubMember } from '@/lib/api';
+import { useAuth } from '@/state/auth';
+
 /** Club detail: about, join/leave, and the club's upcoming events. */
 export default function ClubScreen() {
   const styles = useThemedStyles(createStyles);
@@ -20,6 +25,23 @@ export default function ClubScreen() {
   const { isJoined, toggleJoin } = useAppState();
   // this club's upcoming events; called up here because hooks can't come after the early returns below
   const clubEvents = useEvents({ club_id: Number(id) });
+  
+  const { session } = useAuth();
+  const [members, setMembers] = useState<ClubMember[]>([]);
+  const [membersError, setMembersError] = useState('');
+  const joinedNow = isJoined(Number(id)); // reload the list after joining or leaving
+  const [showAllMembers, setShowAllMembers] = useState(false);
+
+  useEffect(() => {
+    if (!session) return;
+    clubsApi
+      .listMembers(Number(id), session.access_token)
+      .then((res) => {
+        setMembers(res.members);
+        setMembersError('');
+      })
+      .catch(() => setMembersError("Couldn't load members."));
+  }, [id, session, joinedNow]);
 
   if (loading) {
     return (
@@ -96,6 +118,40 @@ export default function ClubScreen() {
         About
       </Text>
       <Text style={styles.body}>{club.description}</Text>
+
+      {(members.length > 0 || membersError !== '') && (
+        <Text style={cardStyles.sectionTitle} accessibilityRole="header">
+          Members
+        </Text>
+      )}
+      {membersError ? <Text style={styles.body}>{membersError}</Text> : null}
+      {(showAllMembers ? members : members.slice(0, 5)).map((m) => {
+        const name = [m.first_name, m.last_name].filter(Boolean).join(' ') || m.username;
+        return (
+          <Pressable
+            key={m.user_id}
+            onPress={() => router.push({ pathname: '/user/[id]', params: { id: String(m.user_id) } })}
+            style={({ pressed }) => [styles.memberRow, pressed && styles.pressed]}
+            accessibilityRole="button"
+            accessibilityLabel={`${name}, ${m.role === 'president' ? 'president' : 'member'}. View profile`}>
+            <ChatAvatar name={name} imageUrl={m.profile_image} size={40} />
+            <View style={styles.memberText}>
+              <Text style={styles.memberName}>{name}</Text>
+              <Text style={styles.memberRole}>{m.role === 'president' ? 'President' : 'Member'}</Text>
+            </View>
+          </Pressable>
+        );
+      })}
+      {members.length > 5 && (
+        <Pressable
+          onPress={() => setShowAllMembers((v) => !v)}
+          style={({ pressed }) => [styles.membersToggle, pressed && styles.pressed]}
+          accessibilityRole="button">
+          <Text style={styles.membersToggleText}>
+            {showAllMembers ? 'Show fewer' : `Show all ${members.length} members`}
+          </Text>
+        </Pressable>
+      )}
 
       {/* newest announcements + "View all"; members only, like before. null = don't load for non-members */}
       <AnnouncementPreview clubId={joined ? club.club_id : null} clubName={club.name} />
@@ -192,4 +248,18 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     lineHeight: 24,
     color: colors.text,
   },
+    memberRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginHorizontal: 20,
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
+  },
+  memberText: { flex: 1 },
+  memberName: { color: colors.text, fontSize: 16, fontWeight: '600' },
+  memberRole: { color: colors.textMuted, fontSize: 13 },
+  membersToggle: { marginHorizontal: 20, paddingVertical: 12 },
+  membersToggleText: { color: colors.textAccent, fontSize: 15, fontWeight: '600' },
 });

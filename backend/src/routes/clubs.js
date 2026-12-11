@@ -1,7 +1,7 @@
 // /clubs browsing is public, managing clubs requires auth + role
 
 const express = require('express');
-const { listClubs, getClub, createClub, updateClub, deleteClub, joinClub, leaveClub, transferOwnership, createAnnouncement, listAnnouncements, updateAnnouncement, deleteAnnouncement, sendClubMessage, listClubMessages, submitClubRequest, listClubRequests, approveClubRequest, denyClubRequest } = require('../controllers/clubsController');
+const { listClubs, getClub, createClub, updateClub, deleteClub, joinClub, leaveClub, transferOwnership, createAnnouncement, listAnnouncements, updateAnnouncement, deleteAnnouncement, sendClubMessage, listClubMessages, submitClubRequest, listClubRequests, approveClubRequest, denyClubRequest, listClubMembers } = require('../controllers/clubsController');
 const { requireAuth } = require('../middleware/auth');
 const { requireRole } = require('../middleware/requireRole');
 const { requireProfile } = require('../middleware/requireProfile');
@@ -36,6 +36,9 @@ router.post('/:id/messages', requireAuth, requireProfile, requireRole('member', 
 
 // only admin / officers / president can update a club
 router.put('/:id', requireAuth, requireRole('officer', 'president', 'admin'), updateClub); // updates existing club + returns updated object or 404 (not found)
+
+// club members: anyone can view the members of a club
+router.get('/:id/members', requireAuth, requireProfile, listClubMembers); // { members }, any signed-in student
 
 // admin / club president only
 router.delete('/:id', requireAuth, requireRole('president', 'admin'), deleteClub);   // returns { message: 'Club deleted', club_id: <id> } or 404 (not found)
