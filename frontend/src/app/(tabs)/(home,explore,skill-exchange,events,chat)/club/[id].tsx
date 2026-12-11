@@ -22,7 +22,7 @@ export default function ClubScreen() {
   const cardStyles = useThemedStyles(createCardStyles);
   const { id } = useLocalSearchParams<{ id: string }>();
   const { club, loading, error } = useClub(Number(id));
-    const { isJoined, toggleJoin, refreshMemberships, myClubs } = useAppState();
+  const { isJoined, toggleJoin, refreshMemberships, myClubs, memberCount } = useAppState();
   // this club's upcoming events; called up here because hooks can't come after the early returns below
   const clubEvents = useEvents({ club_id: Number(id) });
 
@@ -116,14 +116,14 @@ export default function ClubScreen() {
     );
   }
 
-  const memberCount = club.member_count;
+  const memberTotal = memberCount(club); // updates right after Join/Leave
 
   return (
     <ScrollView
       style={styles.container}
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}>
-      <ScreenHeader title={club.name} subtitle={`${club.category} · ${memberCount} members`} />
+      <ScreenHeader title={club.name} subtitle={`${club.category} · ${memberTotal} members`} />
 
       <View style={styles.hero}>
         <AppIcon name={club.icon} size={68} />

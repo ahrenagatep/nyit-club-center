@@ -20,7 +20,7 @@ export type Club = {
   category: Category;
   icon: IconName; // the club's picture (components/app-icon.tsx), picked from its category
   member_count: number;
-  rating: number;
+  loaded_at: number; // when this row came from the server (ms), so a newer count can win (useAppState().memberCount)
 };
 
 // translates the category into the club's picture for the frontend
@@ -42,7 +42,7 @@ export function toClub(row: ApiClub): Club {
     category,
     icon: CATEGORY_ICON[category],
     member_count: row.member_count,
-    rating: 0, // no ratings in the database; defaults to 0 for now, add ratings later
+    loaded_at: Date.now(),
   };
 }
 
@@ -88,3 +88,44 @@ export function useClub(id: number) {
 
 // a Club plus the logged-in user's role in it (from GET /users/me/memberships)
 export type MyClub = Club & { role: 'member' | 'officer' | 'president' };
+
+export type ClubRole = MyClub['role'];
+
+// "member" -> "Member", for the role line under a club you're in
+export function roleLabel(role: ClubRole): string {
+  return role.charAt(0).toUpperCase() + role.slice(1);
+}
+
+// name/description search + optional category, done on the phone (same matching as GET /clubs?search=&category=)
+export function searchClubs(query: string, category: Category | null, clubs: Club[]): Club[] {
+  const q = query.trim().toLowerCase();
+  return clubs.filter((club) => {
+    const matchesCategory = category === null || club.category === category;
+    const matchesQuery =
+      q === '' || club.name.toLowerCase().includes(q) || club.description.toLowerCase().includes(q);
+    return matchesCategory && matchesQuery;
+  });
+}
+
+// Trending: the most members first; ties go to the newer club (higher id)
+export function trendingClubs(clubs: Club[], count: (club: Club) => number, limit = 5): Club[] {
+  return [...clubs]
+    .sort((a, b) => count(b) - count(a) || b.club_id - a.club_id)
+    .slice(0, limit);
+}
+
+// Recommended: clubs you haven't joined. Ones in the same categories as your clubs
+// come first, then the rest; each group by member count (ties to the newer club).
+export function recommendedClubs(
+  clubs: Club[],
+  joinedIds: number[],
+  myCategories: Category[],
+  count: (club: Club) => number,
+  limit = 3,
+): Club[] {
+  const likes = (club: Club) => (myCategories.includes(club.category) ? 1 : 0);
+  return clubs
+    .filter((club) => !joinedIds.includes(club.club_id))
+    .sort((a, b) => likes(b) - likes(a) || count(b) - count(a) || b.club_id - a.club_id)
+    .slice(0, limit);
+}

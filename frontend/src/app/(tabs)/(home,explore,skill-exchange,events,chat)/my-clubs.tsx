@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { ClubRow, EmptyState } from '@/components/club-cards';
 import { ScreenHeader } from '@/components/screen-header';
 import type { ThemeColors } from '@/constants/theme';
+import { roleLabel } from '@/lib/clubs';
 import { useAppState } from '@/state/app-state';
 import { useThemedStyles } from '@/state/theme';
 
@@ -36,7 +37,7 @@ export default function MyClubsScreen() {
           <ClubRow
             key={club.club_id}
             club={club}
-            subtitle={`${club.role.charAt(0).toUpperCase() + club.role.slice(1)} · ${club.category}`}
+            subtitle={`${roleLabel(club.role)} · ${club.category}`}
           />
         ))
       )}

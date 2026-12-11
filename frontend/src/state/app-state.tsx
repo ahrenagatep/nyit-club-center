@@ -3,6 +3,8 @@
  *
  * Memberships come from the backend: joined clubs load from GET /users/me/memberships
  * on login, and toggleJoin calls POST / DELETE /clubs/:id/join.
+ * Member counts: after a join/leave, the club's count is re-read (GET /clubs/:id) so every
+ * screen shows the new number right away (memberCount).
  * RSVPs come from the backend too: GET /users/me/events on login, and toggleRsvp calls
  * POST / DELETE /events/:id/rsvp.
  */
@@ -11,7 +13,7 @@ import { createContext, useCallback, useContext, useMemo, useState, type ReactNo
 import { Alert, Platform } from 'react-native';
 import { useAuth } from '@/state/auth';
 import { ApiError, clubsApi, eventsApi, membershipsApi } from '@/lib/api';
-import { toClub, type MyClub } from '@/lib/clubs';
+import { toClub, type Club, type MyClub } from '@/lib/clubs';
 import { toEvent, type ClubEvent } from '@/lib/events';
 
 type AppState = {
@@ -28,6 +30,8 @@ type AppState = {
   /** RSVP or cancel; resolves to an error message (already shown to the user) or null. */
   toggleRsvp: (eventId: number) => Promise<string | null>;
   rsvpPending: (eventId: number) => boolean;
+  /** The club's member count, updated right after this user joins or leaves it. */
+  memberCount: (club: Pick<Club, 'club_id' | 'member_count' | 'loaded_at'>) => number;
   /** The event's count, updated right after this user's RSVP changes it. */
   attendeeCount: (event: Pick<ClubEvent, 'event_id' | 'attendee_count'>) => number;
 };
@@ -50,6 +54,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
 
   // starts empty, filled in from the backend below
   const [joinedClubIds, setJoinedClubIds] = useState<number[]>([]);
+  // member counts re-read after a join/leave, so lists loaded earlier show the new number too
+  // (each keeps the time it arrived; a list loaded after that has the newer number and wins)
+  const [memberCountOverrides, setMemberCountOverrides] = useState<Record<number, { count: number; at: number }>>({});
 
   const loadMemberships = useCallback(async (token: string) => {
     try {
@@ -66,6 +73,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     if (!session) {
       setJoinedClubIds([]); // logged out , no clubs
       setMyClubs([]);
+      setMemberCountOverrides({});
       return;
     }
 
@@ -123,7 +131,13 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         await clubsApi.join(clubId, token);
       }
 
-      await loadMemberships(token); // only reached if the request succeeded
+      // only reached if the request succeeded: reload your clubs, and re-read this club's
+      // count from the server (it includes other people joining too); both at once
+      const [, fresh] = await Promise.all([loadMemberships(token), clubsApi.get(clubId)]);
+      setMemberCountOverrides((counts) => ({
+        ...counts,
+        [clubId]: { count: fresh.member_count, at: Date.now() },
+      }));
     } catch {
       // request failed (like a president can't leave), keep the button as it was
     }
@@ -172,9 +186,13 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       refreshMemberships,
       toggleRsvp,
       rsvpPending: (eventId) => pendingIds.includes(eventId),
+      memberCount: (club) => {
+        const fresh = memberCountOverrides[club.club_id];
+        return fresh && fresh.at >= club.loaded_at ? fresh.count : club.member_count;
+      },
       attendeeCount: (event) => countOverrides[event.event_id] ?? event.attendee_count,
     }),
-    [joinedClubIds, myClubs, rsvpEventIds, rsvpEvents, toggleJoin, refreshMemberships, toggleRsvp, pendingIds, countOverrides],
+    [joinedClubIds, myClubs, rsvpEventIds, rsvpEvents, toggleJoin, refreshMemberships, toggleRsvp, pendingIds, countOverrides, memberCountOverrides],
   );
 
   return <AppStateContext.Provider value={value}>{children}</AppStateContext.Provider>;
