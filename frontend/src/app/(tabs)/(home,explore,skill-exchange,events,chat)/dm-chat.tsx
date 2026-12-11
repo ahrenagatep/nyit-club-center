@@ -1,13 +1,14 @@
 // DM screen: 1-on-1 chat w/ another student.
-// open it like /dm-chat?userId=5&name=Jane%20Doe (for now the "Message" button on a Skill Exchange agreement does this).
+// open it like /dm-chat?userId=5&name=Jane%20Doe (Chats list, New Message, a profile, or a Skill Exchange agreement).
 // first pass: no sockets yet, we just ask the server for the convo every few secs (polling).
 //
 // how it all connects:
 //   this screen -> directMessagesApi (lib/api.ts) -> apiRequest() does the actual fetch
 //   -> Express: routes/directMessages.js -> controllers/directMessagesController.js -> direct_messages table
+// msgs look the same as the club group chat (club-chat.tsx): picture + name + time, then the text, all on the left.
 // being in app/ is what makes it a screen. expo-router turns app/dm-chat.tsx into the /dm-chat route.
 
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -23,9 +24,12 @@ import {
 } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 
+import { AppIcon } from '@/components/app-icon';
+import { ChatAvatar } from '@/components/chat-avatar';
 import { ScreenHeader } from '@/components/screen-header';
 import type { ThemeColors } from '@/constants/theme';
-import { ApiError, DM_MAX_LENGTH, directMessagesApi, type DirectMessage } from '@/lib/api';
+import { ApiError, DM_MAX_LENGTH, directMessagesApi, usersApi, type DirectMessage } from '@/lib/api';
+import { formatMessageTime, fullName } from '@/lib/chat';
 import { useAuth } from '@/state/auth';
 import { useTheme, useThemedStyles } from '@/state/theme';
 
@@ -43,18 +47,6 @@ function errorMessage(error: unknown): string {
   return 'Something went wrong. Please try again.';
 }
 
-// "3:42 PM" if it was today, otherwise "Oct 12, 3:42 PM".
-// sent_at comes from Postgres as an ISO string ("2026-10-30T14:12:03.512Z"), new Date() turns it back into a date.
-function formatTime(iso: string): string {
-  const sent = new Date(iso);
-  // no timeZone option = uses whatever the phone's set to, like Discord.
-  // (Skill Exchange forces campus time on purpose, chat doesn't need that.)
-  const time = sent.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-  // toDateString() = just the day ("Fri Oct 30 2026"), so matching strings = same day.
-  if (sent.toDateString() === new Date().toDateString()) return time;
-  return `${sent.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}, ${time}`;
-}
-
 // merging instead of replacing, safe since nothing can get deleted yet.
 // the race: 1. poll starts  2. I hit Send, it finishes first, my msg is in the list
 //   3. slow poll lands w/ the OLD list -> if I replaced, my msg would blink out. merge only adds, so it can't.
@@ -70,6 +62,11 @@ function mergeMessages(current: DirectMessage[], incoming: DirectMessage[]): Dir
   return [...current, ...fresh].sort((a, b) => a.message_id - b.message_id);
 }
 
+function openProfile(userId: number) {
+  // same as the club chat: tap a picture or name to see that person (your own goes to your Profile page)
+  router.push({ pathname: '/user/[id]', params: { id: String(userId) } });
+}
+
 export default function DmChatScreen() {
   // React reruns this whole function every time something changes (a redraw),
   // so anything that has to survive between redraws goes in a hook (useState, useRef, ...).
@@ -82,7 +79,12 @@ export default function DmChatScreen() {
   // /^\d+$/ = "only digits, start to end." "7" passes, "abc" / "7x" / "" don't.
   // userId ?? '' swaps in '' when it's missing so .test() never gets undefined.
   const otherId = /^\d+$/.test(userId ?? '') ? Number(userId) : null;
-  const otherName = name?.trim() || 'Direct Message'; // ?. skips trim() if name's missing, || covers empty.
+  // their name + picture from GET /users/:id (DM msgs only carry ids, not names or pictures).
+  const [other, setOther] = useState<{ name: string; image: string | null } | null>(null);
+  // the link's name shows right away; the looked-up one fills in if the link didn't have one.
+  const otherName = name?.trim() || other?.name || 'Direct Message'; // ?. skips trim() if name's missing, || covers empty.
+  // my name on my own msgs (first + last, else username). AuthUser's username can be undefined, so no fullName() here.
+  const myName = `${user?.first_name ?? ''} ${user?.last_name ?? ''}`.trim() || user?.username || 'You';
   const myId = Number(user?.user_id); // pg hands BIGINT back as a string sometimes, Number() evens it out.
   // msg ids come back as real numbers (the SQL casts ::int), my user_id doesn't.
   // "5" === 5 is false in JS -> w/o Number() none of my msgs would count as mine.
@@ -127,6 +129,22 @@ export default function DmChatScreen() {
       setLoading(false);
     }
   }, [session, otherId, isMe]); // deps: only make a new load when one of these changes.
+
+  // look the other person up once per chat (not every poll) so their avatar can show their picture.
+  // if it fails, no big deal: ChatAvatar falls back to their first initial.
+  useEffect(() => {
+    if (!session || otherId === null || isMe) return;
+    let cancelled = false; // left (or switched chats) before it came back -> don't set state on the old chat
+    usersApi
+      .get(session.access_token, otherId)
+      .then(({ user: u }) => {
+        if (!cancelled) setOther({ name: fullName(u), image: u.profile_image });
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [session, otherId, isMe]);
 
   // useFocusEffect runs when the screen comes into view, the fn it returns runs when we leave.
   // -> polling only happens while you're actually looking at the chat.
@@ -190,29 +208,38 @@ export default function DmChatScreen() {
     );
   }
 
-  // how to draw ONE msg. FlatList calls this for each one it's about to show, hands it { item }.
+  // how to draw ONE msg. FlatList calls this for each one it's about to show.
+  // same layout as the club chat's rows: picture + name (both open the profile), time, then the text.
+  // DM rows only carry ids, so the name/picture come from me (useAuth) or the GET /users/:id lookup above.
   const renderMessage = ({ item }: { item: DirectMessage }) => {
     const mine = item.sender_id === myId; // both numbers thanks to the Number() up top.
-    const sender = mine ? 'You' : otherName;
-    const initial = (mine ? user?.first_name : otherName)?.charAt(0).toUpperCase() || '?';
-    const time = formatTime(item.sent_at);
+    const sender = mine ? myName : otherName;
+    const image = mine ? user?.profile_image : other?.image;
+    const time = formatMessageTime(item.sent_at);
     return (
-      // accessible = screen readers read the whole row as one thing,
-      // instead of avatar letter / name / time / text as 4 separate stops.
-      <View style={styles.message} accessible accessibilityLabel={`${sender}, ${time}: ${item.content}`}>
-        {/* style arrays: later ones win, `false` gets ignored. -> "avatar, + avatarMine if it's mine." */}
-        <View style={[styles.avatar, mine && styles.avatarMine]}>
-          <Text style={[styles.avatarText, mine && styles.avatarTextMine]}>{initial}</Text>
-        </View>
+      <View style={styles.message}>
+        <Pressable
+          onPress={() => openProfile(item.sender_id)}
+          style={({ pressed }) => pressed && styles.pressed}
+          accessibilityRole="button"
+          accessibilityLabel={`View ${sender}'s profile`}>
+          <ChatAvatar name={sender} imageUrl={image} size={40} />
+        </Pressable>
         <View style={styles.messageBody}>
           <View style={styles.messageTop}>
-            <Text style={styles.sender} numberOfLines={1}>
-              {sender}
-            </Text>
+            <Pressable
+              onPress={() => openProfile(item.sender_id)}
+              style={({ pressed }) => [styles.senderButton, pressed && styles.pressed]}
+              accessibilityRole="button"
+              accessibilityLabel={`View ${sender}'s profile`}>
+              <Text style={styles.sender} numberOfLines={1}>
+                {sender}
+              </Text>
+            </Pressable>
             <Text style={styles.time}>{time}</Text>
           </View>
           {/* selectable = long press (or drag on web) to copy the text. */}
-          <Text style={styles.content} selectable>
+          <Text style={styles.content} selectable accessibilityLabel={`${sender}, ${time}: ${item.content}`}>
             {item.content}
           </Text>
         </View>
@@ -229,9 +256,11 @@ export default function DmChatScreen() {
           userId ? (
             <Pressable
               onPress={() => router.push({ pathname: '/user/[id]', params: { id: String(userId) } })}
+              style={({ pressed }) => [styles.headerLink, pressed && styles.pressed]}
+              hitSlop={8}
               accessibilityRole="button"
               accessibilityLabel={`View ${otherName}'s profile`}>
-              <Text style={{ color: colors.onHeader, fontWeight: 'bold', fontSize: 16 }}>Profile</Text>
+              <Text style={styles.headerLinkText}>Profile</Text>
             </Pressable>
           ) : undefined
         }
@@ -259,9 +288,11 @@ export default function DmChatScreen() {
             // a quiet poll returns the same array -> no redraw -> this doesn't fire.
             onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })}
             ListEmptyComponent={
-              <Text style={styles.emptyText}>
-                No messages yet. Say hi to {otherName.split(' ')[0]}!
-              </Text>
+              <View style={styles.emptyBox}>
+                <AppIcon name="chat" size={40} style={styles.emptyIcon} />
+                <Text style={styles.emptyTitle}>No messages yet</Text>
+                <Text style={styles.emptyText}>Say hi to {otherName.split(' ')[0]}!</Text>
+              </View>
             }
           />
         )}
@@ -335,56 +366,40 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: 'center',
       padding: 24,
     },
+    headerLink: {
+      minHeight: 44, // a11y touch target
+      justifyContent: 'center',
+      paddingHorizontal: 4,
+    },
+    headerLinkText: {
+      color: colors.onHeader,
+      fontWeight: 'bold',
+      fontSize: 16,
+    },
     listContent: {
       paddingHorizontal: 16,
       paddingVertical: 12,
     },
-    emptyList: {
-      flexGrow: 1, // empty list stretches to full height so the "say hi" text can sit in the middle.
-      justifyContent: 'center',
-      padding: 24,
-    },
-    emptyText: {
-      color: colors.textMutedChat,
-      fontSize: 15,
-      textAlign: 'center',
-    },
+    // msg rows: same sizes + colors as club-chat.tsx so DMs and group chats match.
     message: {
-      flexDirection: 'row', // avatar + text side by side instead of stacked.
+      flexDirection: 'row',
       paddingVertical: 8,
-    },
-    avatar: {
-      width: 40,
-      height: 40,
-      borderRadius: 20,
-      backgroundColor: colors.primaryTintChat,
-      alignItems: 'center',
-      justifyContent: 'center',
-      marginRight: 12,
-    },
-    avatarMine: {
-      backgroundColor: colors.primary,
-    },
-    avatarText: {
-      color: colors.textAccentOnSurface,
-      fontSize: 16,
-      fontWeight: 'bold',
-    },
-    avatarTextMine: {
-      color: colors.onPrimary,
+      gap: 12,
     },
     messageBody: {
-      flex: 1,
+      flex: 1, // text takes the width the avatar doesn't, and wraps (even one giant word)
     },
     messageTop: {
       flexDirection: 'row',
       alignItems: 'baseline',
     },
+    senderButton: {
+      flexShrink: 1, // a long name gets "…" instead of pushing the time off screen
+    },
     sender: {
       color: colors.text,
       fontSize: 15,
       fontWeight: '700',
-      flexShrink: 1,
     },
     time: {
       color: colors.textMutedChatTime,
@@ -396,6 +411,28 @@ const createStyles = (colors: ThemeColors) =>
       fontSize: 15,
       lineHeight: 21,
       marginTop: 2,
+    },
+    emptyList: {
+      flexGrow: 1, // empty list stretches to full height so the "say hi" text can sit in the middle.
+      justifyContent: 'center',
+      padding: 24,
+    },
+    emptyBox: {
+      alignItems: 'center',
+    },
+    emptyIcon: {
+      marginBottom: 14,
+    },
+    emptyTitle: {
+      color: colors.text,
+      fontSize: 18,
+      fontWeight: 'bold',
+      marginBottom: 6,
+    },
+    emptyText: {
+      color: colors.textMutedChat,
+      fontSize: 15,
+      textAlign: 'center',
     },
     composer: {
       borderTopWidth: 1,
