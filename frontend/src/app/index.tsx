@@ -10,6 +10,7 @@ import {
   ScrollView,
   ActivityIndicator,
 } from "react-native";
+import { Image } from "expo-image";
 
 import { router, useLocalSearchParams } from "expo-router";
 
@@ -125,7 +126,7 @@ export default function LoginScreen() {
       {/* BLUE HEADER */}
       <View style={styles.header}>
         <View style={styles.logoBox}>
-          <AppIcon name="grad-cap" size={36} />
+          <Image source={require('@/assets/images/logo.svg')} style={{ width: 56, height: 56, borderRadius: 14 }} />
         </View>
 
         <Text style={styles.appTitle}>NYIT Campus</Text>

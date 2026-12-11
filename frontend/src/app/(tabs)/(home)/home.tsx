@@ -84,7 +84,7 @@ export default function HomeScreen() {
       {/* HEADER */}
       <View style={styles.header}>
         <View>
-          <Text style={styles.welcomeText}>Welcome Back,</Text>
+          <Text style={styles.welcomeText}>Welcome back,</Text>
           <Text style={styles.name} accessibilityRole="header">
             {/* signed-in screens only, and first_name is required, so there's always a name */}
             {user?.first_name}
