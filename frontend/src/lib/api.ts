@@ -368,6 +368,9 @@ export const clubsApi = {
     apiRequest<unknown>(`/clubs/${id}/join`, { method: 'POST', token }),
   leave: (id: number, token: string) =>
     apiRequest<unknown>(`/clubs/${id}/join`, { method: 'DELETE', token }),
+  //admin only: can delete a club
+  remove: (id: number, token: string) =>
+    apiRequest<unknown>(`/clubs/${id}`, { method: 'DELETE', token}),
 };
 
 //------Club Chat--------

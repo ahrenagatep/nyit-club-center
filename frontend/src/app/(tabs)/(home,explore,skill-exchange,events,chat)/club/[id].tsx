@@ -1,4 +1,4 @@
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 
 import { AppIcon } from '@/components/app-icon';
@@ -6,6 +6,8 @@ import { EmptyState, EventCard, createCardStyles } from '@/components/club-cards
 import { ScreenHeader } from '@/components/screen-header';
 import type { ThemeColors } from '@/constants/theme';
 import { useAppState } from '@/state/app-state';
+import { useAuth } from '@/state/auth';
+import { clubsApi } from '@/lib/api'; 
 import { useClub } from '@/lib/clubs';
 import { useEvents } from '@/lib/events';
 import { useThemedStyles } from '@/state/theme';
@@ -16,9 +18,12 @@ export default function ClubScreen() {
   const cardStyles = useThemedStyles(createCardStyles);
   const { id } = useLocalSearchParams<{ id: string }>();
   const { club, loading, error } = useClub(Number(id));
-  const { isJoined, toggleJoin } = useAppState();
+  const { isJoined, toggleJoin, refreshMemberships } = useAppState();
   // this club's upcoming events; called up here because hooks can't come after the early returns below
   const clubEvents = useEvents({ club_id: Number(id) });
+  const { user,session } = useAuth();
+  //admins only see delete botton
+  const isAdmin = user?.role === 'admin';
 
   if (loading) {
     return (
@@ -41,6 +46,32 @@ export default function ClubScreen() {
   }
 
   const joined = isJoined(club.club_id);
+
+  //admin needs to confirm before deleting a club
+  function confirmDelete() {
+    if (!club || !session) return;
+    Alert.alert(
+      'Delete club?',
+      `"${club.name}" will be removed for everyone. This can't be undone.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await clubsApi.remove(club.club_id, session.access_token);
+              await refreshMemberships(); //removes it from Your Clubs
+              router.back();
+            } catch {
+              Alert.alert("Couldn't delete club", 'Please try again.');
+            }
+          },
+        },
+      ],
+    );
+  }
+
   const memberCount = club.member_count;
 
   return (
@@ -145,6 +176,17 @@ export default function ClubScreen() {
         </>
       )}
 
+      {/*only admins see this */}
+      {isAdmin && (
+        <Pressable
+          onPress={confirmDelete}
+          style={({ pressed }) => [styles.deleteButton, pressed && styles.pressed]}
+          accessibilityRole="button"
+          accessibilityLabel={`Delete ${club.name}`}>
+          <Text style={styles.deleteText}>Delete Club</Text>
+        </Pressable>
+      )}
+
     </ScrollView>
   );
 }
@@ -232,5 +274,22 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   arrow: {
     fontSize: 30,
     color: colors.textAccent,
+  },
+
+  deleteButton: {
+    marginHorizontal: 20,
+    marginTop: 30,
+    minHeight: 52,
+    borderRadius: 14,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 2,
+    borderColor: colors.danger,
+  },
+
+  deleteText: {
+    color: colors.danger,
+    fontSize: 17,
+    fontWeight: 'bold',
   },
 });
