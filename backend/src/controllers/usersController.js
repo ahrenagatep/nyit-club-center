@@ -123,6 +123,7 @@ function looksLikeImage(buffer, type) {
 // body: the raw image (Content-Type image/jpeg or image/png, 2MB max); replaces any old picture
 async function uploadAvatar(req, res) {
   const type = req.headers['content-type']?.split(';')[0].trim();
+  console.log('avatar body:', type, Buffer.isBuffer(req.body), req.body?.length, Buffer.isBuffer(req.body) ? req.body.subarray(0, 4).toString('hex') : typeof req.body);
 
   // express.raw only fills req.body for jpeg/png, so anything else lands here
   if (!Buffer.isBuffer(req.body) || !req.body.length) {
