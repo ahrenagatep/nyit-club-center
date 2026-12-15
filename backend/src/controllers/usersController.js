@@ -140,7 +140,7 @@ async function uploadAvatar(req, res) {
 
   if (uploadError) {
     console.error(uploadError);
-    return res.status(502).json({ error: 'Failed to upload profile picture' });
+    return res.status(502).json({ error: `Failed to upload profile picture: ${uploadError.message}` });
   }
 
   // the path never changes, so add ?v= to make the app (and Supabase's CDN) load the new picture
@@ -156,7 +156,7 @@ async function uploadAvatar(req, res) {
     res.json({ message: 'Profile picture updated', user: result.rows[0] });
   } catch (err) {
     console.error(err);
-    res.status(500).json({ error: 'Failed to save profile picture' });
+    res.status(500).json({ error: `Failed to save profile picture: ${err.message}` });
   }
 }
 

@@ -56,9 +56,7 @@ export function AvatarPicker({ size = 72 }: { size?: number }) {
       );
       await updateUser(updated);
     } catch (e) {
-      setError(
-        e instanceof ApiError ? e.message : "Couldn't upload your picture.",
-      );
+      setError(e instanceof ApiError ? e.message : `Upload failed: ${String(e)}`);
     } finally {
       setBusy(false);
     }

@@ -68,7 +68,7 @@ app.use((err, req, res, next) => {
   }
 
   console.error(err);
-  return res.status(500).json({ error: 'Something went wrong on the server' });
+  return res.status(500).json({ error: err.message });
 });
 
 module.exports = app;   // export the configured app so server.js can start it
