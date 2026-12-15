@@ -2,6 +2,8 @@
 
 # NYIT Club Center
 
+<img src="frontend/assets/images/logo.svg" alt="NYIT Club Center logo" width="140" />
+
 **Find your people. Join a club. Share what you know.**
 
 The all-in-one campus app for NYIT students: discover clubs, never miss an event, chat with your community, and trade skills with classmates.
