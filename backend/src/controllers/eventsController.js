@@ -4,6 +4,7 @@
 
 const pool = require('../config/db');
 const { containsProfanity } = require('../utils/profanity');
+const { notifyClubMembers, notifyEventAttendees, campusDate } = require('../utils/notifications');
 
 const CATEGORIES = ['Academic', 'Sports', 'Arts', 'Tech', 'Social', 'Workshop']; // same list as sql/016
 const LIMITS = { title: 150, location: 255, description: 5000 }; // title/location match the column sizes in sql/004
@@ -271,7 +272,11 @@ async function cancelRsvp(req, res) {
   }
 }
 
+// "Fri, Dec 12, 6:00 PM · Room 301" (the location only when there is one)
+const whenAndWhere = (event) => [campusDate(event.event_date), event.location].filter(Boolean).join(' · ');
+
 // POST /clubs/:id/events (officer/president of the club, or admin)
+// also notifies the club's active members (not the creator), in the same transaction
 async function createEvent(req, res) {
   const clubId = Number(req.params.id); // checked by validateClubId
   const { fields, error } = readEventFields(req.body || {});
@@ -281,26 +286,52 @@ async function createEvent(req, res) {
     return res.status(400).json({ error: 'ends_at must be after event_date' });
   }
 
+  const client = await pool.connect();
   try {
+    await client.query('BEGIN');
     // admins pass requireRole for any id, so check the club exists to answer 404 instead of a FK error
-    const club = await pool.query('SELECT 1 FROM clubs WHERE club_id = $1', [clubId]);
-    if (!club.rows[0]) return res.status(404).json({ error: 'Club not found' });
+    const club = await client.query('SELECT name FROM clubs WHERE club_id = $1', [clubId]);
+    if (!club.rows[0]) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Club not found' });
+    }
 
-    const inserted = await pool.query(
+    const inserted = await client.query(
       `INSERT INTO events (club_id, title, description, event_date, ends_at, location, category)
        VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING event_id`,
       [clubId, fields.title, fields.description, fields.event_date, fields.ends_at, fields.location, fields.category]
     );
+    const eventId = inserted.rows[0].event_id;
 
-    res.status(201).json({ event: await fetchEvent(pool, inserted.rows[0].event_id) });
+    await notifyClubMembers(client, {
+      clubId,
+      actorId: req.user.user_id,
+      type: 'event_new',
+      title: `New event: ${fields.title}`,
+      message: `${club.rows[0].name} · ${whenAndWhere(fields)}`,
+      eventId,
+    });
+    await client.query('COMMIT');
+
+    res.status(201).json({ event: await fetchEvent(pool, eventId) });
   } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
     if (err.code === '23503') return res.status(404).json({ error: 'Club not found' }); // deleted meanwhile
     console.error(err);
     res.status(500).json({ error: 'Failed to create event' });
+  } finally {
+    client.release();
   }
 }
 
+// the fields that change when and where an event happens; editing one tells the students going
+const TIME_PLACE = ['event_date', 'ends_at', 'location'];
+const sameValue = (a, b) => (a instanceof Date || b instanceof Date
+  ? (a ? new Date(a).getTime() : null) === (b ? new Date(b).getTime() : null)
+  : (a ?? null) === (b ?? null));
+
 // PUT /clubs/:id/events/:eventId (same roles); body: any of the create fields
+// a real change to the time or place notifies the students going (not the editor); other edits notify nobody
 async function updateEvent(req, res) {
   const clubId = Number(req.params.id);
   const eventId = readId(req.params.eventId);
@@ -320,7 +351,7 @@ async function updateEvent(req, res) {
     // lock the row so the end-after-start check below can't race another edit;
     // club_id in the WHERE keeps an officer of club A from editing club B's event via /clubs/A/...
     const current = await client.query(
-      'SELECT event_date, ends_at FROM events WHERE event_id = $1 AND club_id = $2 FOR UPDATE',
+      'SELECT title, event_date, ends_at, location FROM events WHERE event_id = $1 AND club_id = $2 FOR UPDATE',
       [eventId, clubId]
     );
     if (!current.rows[0]) {
@@ -342,6 +373,19 @@ async function updateEvent(req, res) {
       `UPDATE events SET ${columns.map((column, i) => `${column} = $${i + 2}`).join(', ')} WHERE event_id = $1`,
       [eventId, ...columns.map((column) => fields[column])]
     );
+
+    const before = current.rows[0];
+    const after = { ...before, ...fields };
+    if (TIME_PLACE.some((field) => field in fields && !sameValue(before[field], fields[field]))) {
+      await notifyEventAttendees(client, {
+        eventId,
+        clubId,
+        actorId: req.user.user_id,
+        type: 'event_changed',
+        title: `Event updated: ${after.title}`,
+        message: `Now ${whenAndWhere(after)}`,
+      });
+    }
     await client.query('COMMIT');
 
     res.json({ event: await fetchEvent(pool, eventId) });
@@ -355,22 +399,48 @@ async function updateEvent(req, res) {
 }
 
 // DELETE /clubs/:id/events/:eventId (same roles); its RSVPs go with it (ON DELETE CASCADE)
+// the students going are notified first (the cascade removes who they are), except the deleter
 async function deleteEvent(req, res) {
   const clubId = Number(req.params.id);
   const eventId = readId(req.params.eventId);
   if (!eventId) return res.status(400).json({ error: 'Invalid event id' });
 
+  const client = await pool.connect();
   try {
+    await client.query('BEGIN');
     // club_id match: requireRole only checked the club in the URL, so the event must belong to it
-    const result = await pool.query(
-      'DELETE FROM events WHERE event_id = $1 AND club_id = $2 RETURNING event_id',
+    const found = await client.query(
+      `SELECT e.title, e.event_date, c.name AS club_name
+       FROM events e JOIN clubs c ON c.club_id = e.club_id
+       WHERE e.event_id = $1 AND e.club_id = $2 FOR UPDATE OF e`,
       [eventId, clubId]
     );
-    if (!result.rows[0]) return res.status(404).json({ error: 'Event not found in this club' });
+    if (!found.rows[0]) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Event not found in this club' });
+    }
+
+    const event = found.rows[0];
+    // linkEvent: false because the event is about to be gone; the title stays in the text
+    await notifyEventAttendees(client, {
+      eventId,
+      clubId,
+      actorId: req.user.user_id,
+      type: 'event_cancelled',
+      title: `Event cancelled: ${event.title}`,
+      message: `${event.club_name} cancelled this event (was ${campusDate(event.event_date)}).`,
+      linkEvent: false,
+    });
+    await client.query('DELETE FROM events WHERE event_id = $1', [eventId]);
+    await client.query('COMMIT');
+
     res.json({ message: 'Event deleted', event_id: eventId });
   } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
     console.error(err);
     res.status(500).json({ error: 'Failed to delete event' });
+  } finally {
+    client.release();
   }
 }
 

@@ -5,6 +5,7 @@
 
 const pool = require('../config/db');
 const { containsProfanity } = require('../utils/profanity');
+const { notifyClubMembers, snippet } = require('../utils/notifications');
 
 const CATEGORIES = ['Academic', 'Sports', 'Arts', 'Tech', 'Social']; // same list as the app's CATEGORIES (frontend/src/lib/clubs.ts)
 
@@ -407,6 +408,7 @@ function checkAnnouncementText(title, content) {
 // POST /clubs/:id/announcements
 // requires requireAuth + requireProfile + requireRole('officer', 'president', 'admin') in the route
 // req.body: { title, content } -> 201 the new announcement, 400 bad input, 404 club not found
+// also notifies the club's active members (not the poster), in the same transaction
 async function createAnnouncement(req, res) {
   const { id: club_id } = req.params;
   const { title, content } = req.body || {};
@@ -416,23 +418,39 @@ async function createAnnouncement(req, res) {
     return res.status(400).json({ error });
   }
 
+  const client = await pool.connect();
   try {
-    const club = await pool.query('SELECT club_id FROM clubs WHERE club_id = $1', [club_id]);
+    await client.query('BEGIN');
+    const club = await client.query('SELECT club_id, name FROM clubs WHERE club_id = $1', [club_id]);
     if (!club.rows[0]) {
+      await client.query('ROLLBACK');
       return res.status(404).json({ error: 'Club not found' });
     }
 
-    const result = await pool.query(
+    const result = await client.query(
       `INSERT INTO announcements (user_id, club_id, title, content)
        VALUES ($1, $2, $3, $4)
        RETURNING announcement_id, user_id, club_id, title, content, sent_at`,
       [req.user.user_id, club_id, cleanTitle, cleanContent]
     );
 
+    await notifyClubMembers(client, {
+      clubId: club.rows[0].club_id,
+      actorId: req.user.user_id,
+      type: 'announcement',
+      title: `${club.rows[0].name}: ${cleanTitle}`,
+      message: snippet(cleanContent, 140),
+      announcementId: result.rows[0].announcement_id,
+    });
+    await client.query('COMMIT');
+
     res.status(201).json(result.rows[0]);
   } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
     console.error(err);
     res.status(500).json({ error: 'Failed to post announcement' });
+  } finally {
+    client.release();
   }
 }
 
