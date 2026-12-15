@@ -2,15 +2,16 @@
 
 import * as ImagePicker from "expo-image-picker";
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { ChatAvatar } from "@/components/chat-avatar";
 import type { ThemeColors } from "@/constants/theme";
-import { ApiError, usersApi } from "@/lib/api";
+import { API_URL, ApiError, usersApi } from "@/lib/api";
 import { useAuth } from "@/state/auth";
 import { useThemedStyles } from "@/state/theme";
 
 import { AppIcon } from "@/components/app-icon";
+import * as FileSystem from "expo-file-system/legacy";
 
 const MAX_BYTES = 2 * 1024 * 1024; // same 2MB limit as the backend
 
@@ -37,6 +38,32 @@ export function AvatarPicker({ size = 72 }: { size?: number }) {
     setError("");
     try {
       const asset = result.assets[0];
+
+      if (Platform.OS !== "web") {
+        const nativeType =
+          asset.mimeType === "image/png" ? "image/png" : "image/jpeg";
+        const res = await FileSystem.uploadAsync(
+          `${API_URL}/users/me/avatar`,
+          asset.uri,
+          {
+            httpMethod: "PUT",
+            uploadType: FileSystem.FileSystemUploadType.BINARY_CONTENT,
+            headers: {
+              "Content-Type": nativeType,
+              Authorization: `Bearer ${session.access_token}`,
+            },
+          },
+        );
+        const data = JSON.parse(res.body || "{}");
+        if (res.status !== 200)
+          throw new ApiError(
+            res.status,
+            data.error ?? `Upload failed (${res.status})`,
+          );
+        await updateUser(data.user);
+        return;
+      }
+
       const raw = await (await fetch(asset.uri)).blob();
       const type = asset.mimeType === "image/png" ? "image/png" : "image/jpeg"; // the picker re-encodes to JPEG at quality 0.5
       const blob = new Blob([raw], { type });
@@ -56,7 +83,9 @@ export function AvatarPicker({ size = 72 }: { size?: number }) {
       );
       await updateUser(updated);
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : `Upload failed: ${String(e)}`);
+      setError(
+        e instanceof ApiError ? e.message : `Upload failed: ${String(e)}`,
+      );
     } finally {
       setBusy(false);
     }
@@ -91,15 +120,15 @@ export function AvatarPicker({ size = 72 }: { size?: number }) {
       >
         {/* key resets ChatAvatar's "broken image" state when the URL changes */}
         <ChatAvatar
-            key={user?.profile_image ?? "none"}
-            name={name}
-            imageUrl={user?.profile_image}
-            size={size}
-          />
-          {/* small camera badge so it's obvious the picture can be changed */}
-          <View style={styles.badge}>
-            <AppIcon name="camera" size={22} />
-          </View>
+          key={user?.profile_image ?? "none"}
+          name={name}
+          imageUrl={user?.profile_image}
+          size={size}
+        />
+        {/* small camera badge so it's obvious the picture can be changed */}
+        <View style={styles.badge}>
+          <AppIcon name="camera" size={22} />
+        </View>
       </Pressable>
 
       {busy ? <Text style={styles.hint}>Saving…</Text> : null}
