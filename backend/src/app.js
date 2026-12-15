@@ -21,6 +21,11 @@ const app = express();
 app.use(cors());            // allows frontend to make requests to this API from different origin (cross-origin requests)
 app.use(express.json());    // parses incoming JSON requests and puts into in req.body
 
+app.use((req, res, next) => {
+  res.on('finish', () => console.log(req.method, req.originalUrl, res.statusCode, req.headers['content-type'] || '-'));
+  next();
+});
+
 app.use('/auth', authRoutes);
 app.use('/clubs/:id/events', clubEventsRoutes); // before /clubs: club event management lives in its own router
 app.use('/clubs', clubsRoutes);
