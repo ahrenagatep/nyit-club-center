@@ -18,6 +18,7 @@ import type { ThemeColors } from "@/constants/theme";
 import {
   CATEGORIES,
   isCategory,
+  recommendedClubs,
   searchClubs,
   trendingClubs,
   useClubs,
@@ -55,7 +56,7 @@ export default function ExploreScreen() {
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<SortOption>("name");
   const [showFilters, setShowFilters] = useState(false);
-  const { isJoined, toggleJoin, myClubs, memberCount } = useAppState();
+  const { isJoined, toggleJoin, myClubs, joinedClubIds, memberCount } = useAppState();
 
 // clubs for the Discover list fetched from the backend (GET /clubs) 
 const { clubs, loading, error } = useClubs();
@@ -80,10 +81,20 @@ const { clubs, loading, error } = useClubs();
   }, [params.filters]);
 
   const query = search.trim();
-  // "Your Clubs" and "Trending" only show while browsing, not while filtering.
+  // "Recommended for You" and "Trending" only show while browsing, not while filtering.
   const browsing = query === "" && category === null;
 
-  const yourClubs = myClubs;
+  // clubs you haven't joined, ones like your clubs' categories first (lib/clubs.ts recommendedClubs)
+  const recommended = useMemo(
+    () =>
+      recommendedClubs(
+        clubs,
+        joinedClubIds,
+        myClubs.map((club) => club.category),
+        memberCount,
+      ),
+    [clubs, joinedClubIds, myClubs, memberCount],
+  );
   // the clubs with the most members (lib/clubs.ts trendingClubs)
   const trending = useMemo(
     () => trendingClubs(clubs, memberCount),
@@ -115,10 +126,15 @@ const { clubs, loading, error } = useClubs();
     router.setParams({ category: next ?? undefined });
   };
 
+  // jump down to the full Discover Clubs list
+  const scrollToDiscover = () => {
+    scrollRef.current?.scrollTo({ y: discoverY.current, animated: true });
+  };
+
   // Trending → "See all": rank every club by members (same as Trending) and jump to the list.
   const showAllTrending = () => {
     setSort("members");
-    scrollRef.current?.scrollTo({ y: discoverY.current, animated: true });
+    scrollToDiscover();
   };
 
   const categoryChips: { label: string; value: string | null }[] = [
@@ -238,26 +254,32 @@ const { clubs, loading, error } = useClubs();
 
       {browsing && (
         <>
-          {/* Your Clubs */}
+          {/* Recommended for You (moved here from Home) */}
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle} accessibilityRole="header">
-              Your Clubs
+              Recommended for You
             </Text>
 
             <Pressable
-              onPress={() => router.push("/my-clubs")}
+              onPress={scrollToDiscover}
               style={styles.linkButton}
               hitSlop={8}
               accessibilityRole="link"
-              accessibilityLabel="See all of your clubs"
+              accessibilityLabel="See all clubs"
             >
               <Text style={styles.sectionLink}>See all ›</Text>
             </Pressable>
           </View>
 
-          {yourClubs.length === 0 ? (
+          {loading ? (
+            <Text style={styles.emptyRowText}>Loading clubs...</Text>
+          ) : error ? (
+            // the full error shows under Discover Clubs below
+            <Text style={styles.emptyRowText}>Couldn't load clubs.</Text>
+          ) : recommended.length === 0 ? (
+            // empty either because there are no clubs or you've joined them all
             <Text style={styles.emptyRowText}>
-              Clubs you join will show up here.
+              {clubs.length === 0 ? "No clubs yet." : "You've joined every club."}
             </Text>
           ) : (
             <ScrollView
@@ -265,7 +287,7 @@ const { clubs, loading, error } = useClubs();
               showsHorizontalScrollIndicator={Platform.OS === "web"}
               contentContainerStyle={styles.horizontalCards}
             >
-              {yourClubs.map((club) => {
+              {recommended.map((club) => {
                 const members = memberCount(club);
                 return (
                   <Pressable
