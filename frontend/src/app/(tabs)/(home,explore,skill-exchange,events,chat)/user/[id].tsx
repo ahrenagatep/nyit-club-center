@@ -7,6 +7,7 @@ import { router, useLocalSearchParams } from "expo-router";
 
 import { ChatAvatar } from "@/components/chat-avatar";
 import { openClub } from "@/components/club-cards";
+import { KudosBadge } from "@/components/skill-cards";
 import { ScreenHeader } from "@/components/screen-header";
 import type { ThemeColors } from "@/constants/theme";
 import { ApiError, usersApi, type UserProfile } from "@/lib/api";
@@ -80,6 +81,9 @@ export default function UserProfileScreen() {
 
             <View style={styles.hero}>
                 <ChatAvatar name={name} imageUrl={user.profile_image} size={96} />
+                <View style={styles.kudosRow}>
+                    <KudosBadge count={user.kudos} />
+                </View>
                 {details ? <Text style={styles.details}>{details}</Text> : null}
                 {user.bio ? <Text style={styles.bio}>{user.bio}</Text> : null}
 
@@ -133,6 +137,7 @@ const createStyles = (colors: ThemeColors) =>
     StyleSheet.create({
         container: { flex: 1, backgroundColor: colors.background },
         content: { paddingBottom: 35 },
+        kudosRow: { marginTop: 8 },
         center: {
             flex: 1,
             alignItems: "center",

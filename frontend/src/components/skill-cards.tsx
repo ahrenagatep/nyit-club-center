@@ -90,14 +90,14 @@ export function TagChips({ tags }: { tags: string[] }) {
 }
 
 export function kudosLabel(count: number): string {
-  return `${count} Kudos`;
+  return `${count} kudos`;
 }
 
 export function KudosBadge({ count }: { count: number }) {
   const styles = useThemedStyles(createStyles);
   return (
     <View style={styles.kudos} accessibilityLabel={`${kudosLabel(count)}: requests and offers fulfilled`}>
-      <IconText icon="star" size={13} gap={3} textStyle={styles.kudosText}>{count}</IconText>
+      <IconText icon="star" size={13} gap={3} textStyle={styles.kudosText}>{kudosLabel(count)}</IconText>
     </View>
   );
 }
