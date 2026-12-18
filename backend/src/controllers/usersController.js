@@ -224,8 +224,9 @@ async function getUserProfile(req, res) {
   }
 
   try {
-    const userResult = await pool.query(
-      `SELECT user_id::int AS user_id, username, first_name, last_name, major, school_year, bio, profile_image
+    const userResult = await pool.query( // added subquery for kudos count
+      `SELECT user_id::int AS user_id, username, first_name, last_name, major, school_year, bio, profile_image,
+      (SELECT count(*)::int FROM kudos k WHERE k.receiver_id = users.user_id) AS kudos
       FROM users
       WHERE user_id = $1`,
       [userId]

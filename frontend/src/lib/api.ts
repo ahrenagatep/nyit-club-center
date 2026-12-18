@@ -332,7 +332,7 @@ export type UserSearchResult = {
 
 /** Another student's public profile, from GET /users/:id. */
 export type UserProfile = {
-  user: UserSearchResult & { bio: string | null };
+  user: UserSearchResult & { bio: string | null; kudos: number };
   clubs: {
     club_id: number;
     name: string;
