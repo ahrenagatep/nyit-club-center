@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useState } from "react";
 import {
   View,
   Text,
@@ -6,27 +6,15 @@ import {
   StyleSheet,
   ScrollView,
   Pressable,
-  Platform,
 } from "react-native";
 import { router } from "expo-router";
 import { AppIcon } from "@/components/app-icon";
 import { HeaderActions } from "@/components/header-actions";
 
-import {
-  CategoryChip,
-  ClubRow,
-  EmptyState,
-  openClub,
-} from "@/components/club-cards";
+import { CategoryChip, ClubRow, EmptyState } from "@/components/club-cards";
 import { ClubEventCard } from "@/components/club-event-card";
 import type { ThemeColors } from "@/constants/theme";
-import {
-  CATEGORIES,
-  recommendedClubs,
-  roleLabel,
-  useClubs,
-  type Category,
-} from "@/lib/clubs";
+import { CATEGORIES, roleLabel, type Category } from "@/lib/clubs";
 import { useEvents } from "@/lib/events";
 
 import { useAppState } from "@/state/app-state";
@@ -47,21 +35,8 @@ export default function HomeScreen() {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
   const [search, setSearch] = useState("");
-  const { myClubs, joinedClubIds, memberCount } = useAppState();
+  const { myClubs } = useAppState();
   const { user } = useAuth();
-
-  // clubs you haven't joined, ones like your clubs' categories first (lib/clubs.ts recommendedClubs)
-  const { clubs, loading, error } = useClubs();
-  const recommended = useMemo(
-    () =>
-      recommendedClubs(
-        clubs,
-        joinedClubIds,
-        myClubs.map((club) => club.category),
-        memberCount,
-      ),
-    [clubs, joinedClubIds, myClubs, memberCount],
-  );
 
   // the server returns upcoming events soonest first, so limit gives the next few
   const upcoming = useEvents({ limit: HOME_EVENT_LIMIT });
@@ -159,61 +134,6 @@ export default function HomeScreen() {
         </View>
       </View>
 
-      {/* RECOMMENDED FOR YOU */}
-      <View style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle} accessibilityRole="header">
-          Recommended for You
-        </Text>
-
-        <Pressable
-          onPress={() => openExplore()}
-          style={styles.linkButton}
-          hitSlop={8}
-          accessibilityRole="link"
-          accessibilityLabel="See all clubs"
-        >
-          <Text style={styles.sectionLink}>See all ›</Text>
-        </Pressable>
-      </View>
-
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={Platform.OS === "web"}
-        contentContainerStyle={styles.clubRow}
-      >
-        {loading && <Text style={styles.recommendedMessage}>Loading clubs...</Text>}
-        {!loading && error && (<Text style={styles.recommendedMessage} accessibilityRole="alert">{error}</Text>)}
-        {!loading && !error && recommended.length === 0 && (
-          <Text style={styles.recommendedMessage}>No clubs yet.</Text>
-        )}
-        {recommended.map((club) => {
-          const members = memberCount(club);
-          return (
-            <Pressable
-              key={club.club_id}
-              onPress={() => openClub(club.club_id)}
-              style={({ pressed }) => [
-                styles.clubCard,
-                pressed && styles.pressed,
-              ]}
-              accessibilityRole="button"
-              accessibilityLabel={`${club.name}, ${members} members, ${club.category}`}
-              accessibilityHint="Opens the club page"
-            >
-              <AppIcon name={club.icon} size={38} style={styles.clubIcon} />
-
-              <Text style={styles.clubName}>{club.name}</Text>
-
-              <Text style={styles.clubMembers}>{members} members</Text>
-
-              <View style={styles.tag}>
-                <Text style={styles.tagText}>{club.category}</Text>
-              </View>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
-
       {/* UPCOMING EVENTS */}
       <View style={styles.sectionHeader}>
         <Text style={styles.sectionTitle} accessibilityRole="header">
@@ -232,7 +152,7 @@ export default function HomeScreen() {
       </View>
 
       {upcoming.loading ? (
-        <Text style={styles.recommendedMessage}>Loading events…</Text>
+        <Text style={styles.loadingMessage}>Loading events…</Text>
       ) : upcoming.error ? (
         <EmptyState icon="warning" title="Couldn't load events" message={upcoming.error} />
       ) : upcoming.events.length === 0 ? (
@@ -268,7 +188,7 @@ export default function HomeScreen() {
         <EmptyState
           icon="search"
           title="You haven't joined any clubs yet"
-          message="Tap See all above to browse clubs."
+          message="Tap All above to browse clubs on Explore."
         />
       ) : (
         yourClubs.map((club) => (
@@ -285,7 +205,7 @@ export default function HomeScreen() {
 
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
 
-  recommendedMessage: {
+  loadingMessage: {
     fontSize: 17,
     color: colors.textMuted,
     marginLeft: 20,
@@ -410,50 +330,5 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     color: colors.textAccent,
     fontSize: 17,
     fontWeight: "600",
-  },
-
-  clubRow: {
-    paddingHorizontal: 20,
-    gap: 14,
-  },
-
-  clubCard: {
-    width: 190,
-    minHeight: 230,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 18,
-    padding: 18,
-    backgroundColor: colors.surface,
-  },
-
-  clubIcon: {
-    marginBottom: 16,
-  },
-
-  clubName: {
-    fontSize: 19,
-    fontWeight: "600",
-    color: colors.textOnSurface,
-  },
-
-  clubMembers: {
-    fontSize: 15,
-    color: colors.textMutedOnSurface,
-    marginTop: 8,
-  },
-
-  tag: {
-    marginTop: 12,
-    alignSelf: "flex-start",
-    backgroundColor: colors.tagBackground,
-    borderRadius: 14,
-    paddingHorizontal: 11,
-    paddingVertical: 5,
-  },
-
-  tagText: {
-    color: colors.textAccentOnSurface,
-    fontSize: 14,
   },
 });
